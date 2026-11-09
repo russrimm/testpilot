@@ -1,0 +1,111 @@
+# Bropilot — live-data agents on the Copilot SDK and Copilot Studio
+
+A web app with 5 functional agents that work on **real, live data** (no mock data, no API keys). Each is a
+`@github/copilot-sdk` session with its own system prompt and typed tools that call public APIs, and each is also
+published as a Microsoft Copilot Studio agent. Streaming chat plus a **tool-call trace** show exactly what each agent
+fetched.
+
+| Vertical | Agent | Live data source |
+|---|---|---|
+| Cross-industry | GitHub Issue Triage | GitHub REST/Search API (any public repo) |
+| Oil & Gas | Field Operations Weather Advisor | NOAA National Weather Service alerts + hourly forecast, Open-Meteo geocoding |
+| Oil & Gas | Induced Seismicity Monitor | USGS Earthquake Catalog (Permian, Oklahoma, Eagle Ford, Bakken, or any point) |
+| Energy | Grid & Market Analyst | NYISO real-time zonal prices (LBMP, congestion, losses) and load |
+| Energy | Renewable Output Forecaster | Open-Meteo irradiance and 100 m wind, converted to indicative solar/wind capacity factors |
+
+Agents cite sources and data timestamps, and report tool errors instead of guessing. Outputs are informational, not
+operational or financial advice; the weather and seismicity thresholds are general screening rules, not site procedures.
+
+**Documentation:** [docs/agents.md](docs/agents.md) shows each agent's prompt hierarchy (platform → shared parent prompt →
+original prompt → tools → deployment → user prompt) and both of its deployments, with the verbatim prompts. It is generated
+from the code by `npm run docs`, so rerun it after changing a prompt or redeploying.
+
+**Proof the data is live:** [docs/proof.md](docs/proof.md) has screenshots of each agent's tool calls and answer next to the
+original public source (NYISO, USGS, NWS, Open-Meteo, GitHub) captured at the same moment. Regenerate with `npm run proof`
+(server running; uses Microsoft Edge).
+
+## Run
+
+Prerequisites: Node `^20.19` or `>=22.12`, and an authenticated GitHub Copilot environment
+(e.g. `gh auth login`, or `GH_TOKEN` set). The SDK bundles its runtime. No data-source keys are needed.
+
+```bash
+npm install
+npm run build      # builds the web UI
+npm start          # http://127.0.0.1:3001
+```
+
+Development with hot reload (UI on http://localhost:5173, API on 3001): `npm run dev`
+
+Checks: `npm run lint`, `npm run typecheck`, `npm run smoke` (server running; chats with all 5 agents and fails if a live
+tool wasn't called or returned an error), and `npm run audit` (static mock-data scan plus every tool's real HTTP
+requests and independent agreement checks, see [docs/proof.md](docs/proof.md)).
+
+Optional: set `GITHUB_TOKEN` in `.env` to raise the GitHub API rate limit from 60 to 5,000 requests per hour.
+It is only used for public-repo reads against api.github.com.
+
+## How it works
+
+```
+React UI (web/) --SSE--> Fastify (server/index.ts) --> ConversationManager (server/sessions.ts)
+                                                         └─ CopilotClient → one CopilotSession per (conversation, agent)
+```
+
+- **An agent is one object** (`server/types.ts#AgentDefinition`): id, vertical, `prompt` (its original prompt), tools, sample prompts.
+  The shared parent prompt (`LIVE_DATA_RULES`) is composed on top of every agent's prompt by `systemMessageFor()`.
+  Agents live in `server/agents.ts`; each data source is a module in `server/sources/`.
+- **Add an agent:** write tools with the `tool(...)` helper (wrap bodies in `safely(...)` so failures come back as data),
+  then add the agent to `server/agents.ts`. The gallery picks it up automatically.
+- **Guardrails:** sessions use `availableTools: ["custom:*"]` and a permission handler that rejects everything except
+  custom tools, so agents cannot use the shell, files or arbitrary URLs. Sessions run in a temp working directory.
+- **Events → UI:** `assistant.message_delta`, `tool.execution_start/complete`, `session.error` are forwarded as SSE.
+
+## Copilot Studio agents
+
+The same 5 agents are published as real Copilot Studio custom agents (solution prefix `new`, names
+`Bropilot <Agent Name>`). `scripts/studio.ts` generates a workspace per agent in `copilot-studio/<agent>/`, then packs it,
+imports the solution and publishes it.
+
+Prerequisites: Power Platform CLI (`pac`) with an active auth profile (`pac auth list`) pointing at the target environment.
+
+```bash
+npm run studio:generate                                      # write workspaces only
+npm run studio:deploy                                        # pack + import + publish all 5 (~1.5 min each)
+npx tsx scripts/studio.ts --deploy --only github-triage      # one agent
+npm run studio:delete                                        # remove the agents and their solutions
+```
+
+How the Studio versions get live data: Studio agents can't call this app's TypeScript tools, so they use Copilot
+Studio's built-in web search, pointed at the same authoritative sources (`studioSources` in `server/agents.ts`) and
+instructed to report only what they find, with URLs and timestamps. This is less precise than the typed tools: a test
+question to the Studio seismicity agent returned 38 events where USGS's count was 158, so verify its figures.
+To give Studio agents the exact same tools, expose them as an MCP server on a public HTTPS endpoint (or as a custom
+connector) and add it as a tool in Studio.
+
+Notes:
+- Copilot Studio parses `{...}` in instructions as Power Fx; the generator fails fast if any appear. Instructions are
+  limited to 8,000 characters (enforced).
+- A newly imported agent needs time to provision; publishing is retried automatically.
+
+### Chatting with the Studio agents from this app
+
+The header has a **Copilot SDK / Copilot Studio** toggle. In Studio mode the server talks to the published agent through
+`@microsoft/agents-copilotstudio-client`, signing in as you (delegated auth, no secrets stored).
+
+One-time setup (values live in the gitignored `.env`, see `.env.example`):
+1. Entra app registration: single-tenant, public client, redirect URI `http://localhost`, delegated permission
+   **Power Platform API → `CopilotStudio.Copilots.Invoke`**, with admin consent.
+2. Set `STUDIO_ENVIRONMENT_ID` (`pac env who`), `STUDIO_TENANT_ID` and `STUDIO_CLIENT_ID`.
+3. Start the app, switch to *Copilot Studio*, click **Sign in to Copilot Studio** and complete the browser prompt.
+   The refresh token is cached in `.msal-cache.json` (gitignored), so this is needed once.
+
+The Azure CLI's own token is not accepted by these agents (HTTP 403), which is why the app registration is required.
+Studio replies arrive as whole messages (no tool-call trace), unlike the SDK runtime.
+
+## Microsoft Agent Framework (next step)
+
+This app uses the Copilot SDK only. Microsoft Agent Framework supports Python and .NET (not TypeScript), so it
+isn't part of this TypeScript app. A natural follow-on is a small Python/.NET service that hosts a multi-agent
+workflow (for example Field Weather + Seismicity handoffs for an HSE briefing) called from this server as another backend.
+
+The Copilot SDK is in technical preview and package names may change during the Microsoft transition.

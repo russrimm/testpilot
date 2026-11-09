@@ -1,0 +1,10 @@
+node_modules/
+web/dist/
+copilot-studio/dist/
+.env
+.msal-cache.json
+
+# Local tooling and editor state
+.agents/
+.impeccable/
+*.log

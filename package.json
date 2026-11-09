@@ -1,0 +1,49 @@
+{
+  "name": "bropilot",
+  "version": "1.0.0",
+  "description": "Showcase of cross-industry, oil & gas and energy agents built on the Copilot SDK",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -k -n server,web \"tsx watch --env-file-if-exists=.env server/index.ts\" \"vite\"",
+    "build": "vite build",
+    "start": "tsx --env-file-if-exists=.env server/index.ts",
+    "typecheck": "tsc -p .",
+    "lint": "eslint .",
+    "smoke": "tsx scripts/smoke.ts",
+    "docs": "tsx scripts/docs.ts",
+    "proof": "tsx scripts/proof.ts",
+    "audit": "tsx scripts/audit.ts",
+    "studio:generate": "tsx scripts/studio.ts",
+    "studio:deploy": "tsx scripts/studio.ts --deploy",
+    "studio:delete": "tsx scripts/studio.ts --delete"
+  },
+  "type": "module",
+  "dependencies": {
+    "@azure/msal-node": "^7.2.1",
+    "@fastify/static": "^8.3.0",
+    "@github/copilot-sdk": "^1.0.29",
+    "@microsoft/agents-activity": "^1.10.1",
+    "@microsoft/agents-copilotstudio-client": "^1.10.1",
+    "fastify": "^5.12.7",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "concurrently": "^10.0.6",
+    "eslint": "^10.14.0",
+    "globals": "^17.14.0",
+    "playwright-core": "^1.65.0-alpha-2026-11-01",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.72.1",
+    "vite": "^8.3.5"
+  }
+}
