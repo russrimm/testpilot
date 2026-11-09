@@ -28,6 +28,10 @@ original public source (NYISO, USGS, NWS, Open-Meteo, GitHub) captured at the sa
 Copilot Studio Copilot Credits, Azure and Foundry billing), with estimates at volume and the gotchas that make the bill
 fluctuate. Measure your own with `npm run cost` (real, billable requests).
 
+**Monitoring:** the **Monitoring** tab shows live health, success rate, latency percentiles, tool errors, tokens, AI
+credits, data-source health probes and recent turns for every agent on both runtimes, with alert rules and a Prometheus
+`/metrics` endpoint. No extra services or cost. See [docs/monitoring.md](docs/monitoring.md).
+
 ## Run
 
 Prerequisites: Node `^20.19` or `>=22.12`, and an authenticated GitHub Copilot environment

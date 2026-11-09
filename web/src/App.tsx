@@ -1,10 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { VERTICALS, streamChat, type AgentInfo, type ChatMessage, type Runtime, type StudioStatus, type Vertical } from "./api";
 import { Markdown } from "./Markdown";
+import { Monitor } from "./Monitor";
 
 const VERTICAL_LABEL: Record<Vertical, string> = { "cross-industry": "Cross-industry", "oil-gas": "Oil & Gas", energy: "Energy & Utilities" };
+const HEALTH_DOT: Record<string, string> = { healthy: "●", degraded: "▲", critical: "■", idle: "○" };
 
 export function App() {
+  const [view, setViewState] = useState<"agents" | "monitor">(() => (location.hash === "#monitor" ? "monitor" : "agents"));
+  const setView = (v: "agents" | "monitor") => {
+    setViewState(v);
+    history.replaceState(null, "", v === "monitor" ? "#monitor" : "#");
+  };
+  const [health, setHealth] = useState<string>("idle");
+  useEffect(() => {
+    const poll = () => fetch("/api/metrics?window=1h").then((r) => r.json()).then((m) => setHealth(m.health)).catch(() => setHealth("critical"));
+    void poll();
+    const id = setInterval(poll, 15_000);
+    return () => clearInterval(id);
+  }, []);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [models, setModels] = useState<{ id: string; name: string }[]>([]);
   const [status, setStatus] = useState<{ ok: boolean; error?: string } | null>(null);
@@ -57,6 +71,12 @@ export function App() {
     <div className="app">
       <header>
         <h1>🛰️ Bropilot <span>agent showcase on the Copilot SDK &amp; Copilot Studio</span></h1>
+        <div className="segmented tabs" role="tablist" aria-label="View">
+          <button role="tab" aria-selected={view === "agents"} className={view === "agents" ? "active" : ""} onClick={() => setView("agents")}>Agents</button>
+          <button role="tab" aria-selected={view === "monitor"} className={view === "monitor" ? "active" : ""} onClick={() => setView("monitor")}>
+            Monitoring <span className={`health-dot ${health}`} aria-label={`health: ${health}`}>{HEALTH_DOT[health] ?? "○"}</span>
+          </button>
+        </div>
         <div className="header-right">
           <div className="segmented" role="group" aria-label="Agent runtime">
             <button className={runtime === "sdk" ? "active" : ""} onClick={() => setRuntime("sdk")}>Copilot SDK</button>
@@ -76,6 +96,8 @@ export function App() {
         </div>
       </header>
       {signInError && <div className="banner bad">⚠ {signInError}</div>}
+      {view === "monitor" ? <Monitor /> : (
+      <>
       <div className="banner">Live data: agents query NYISO, NOAA/NWS, USGS, Open-Meteo and GitHub in real time. Nothing is simulated; analysis is informational, not operational or financial advice.</div>
       <main>
         <section className="gallery">
@@ -101,6 +123,8 @@ export function App() {
           {selected ? <Chat key={`${selected.id}:${model}:${runtime}`} agent={selected} model={model} runtime={runtime} studioReady={studio.signedIn} /> : <div className="empty">Pick an agent from the gallery to start chatting.</div>}
         </section>
       </main>
+      </>
+      )}
     </div>
   );
 }

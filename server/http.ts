@@ -1,16 +1,22 @@
+import { hooks } from "./hooks.js";
+
 const USER_AGENT = "bropilot-agent-showcase/1.0 (demo app)";
 
 export class SourceError extends Error {}
 
 /** GET with a timeout. Throws SourceError with a message safe to show to the model/user. */
 export async function getText(url: string, init: { headers?: Record<string, string>; timeoutMs?: number } = {}): Promise<string> {
+  const host = new URL(url).host;
+  const t0 = performance.now();
   const res = await fetch(url, {
     headers: { "User-Agent": USER_AGENT, ...init.headers },
     signal: AbortSignal.timeout(init.timeoutMs ?? 20_000),
   }).catch((e: Error) => {
-    throw new SourceError(`Request to ${new URL(url).host} failed: ${e.message}`);
+    hooks.upstream?.({ host, ms: Math.round(performance.now() - t0), status: "error" });
+    throw new SourceError(`Request to ${host} failed: ${e.message}`);
   });
-  if (!res.ok) throw new SourceError(`${new URL(url).host} returned HTTP ${res.status}`);
+  hooks.upstream?.({ host, ms: Math.round(performance.now() - t0), status: res.status });
+  if (!res.ok) throw new SourceError(`${host} returned HTTP ${res.status}`);
   return res.text();
 }
 

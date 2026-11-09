@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-09T04:11:36.661Z",
+  "generatedAt": "2026-11-09T05:10:11.836Z",
   "requests": [
     {
       "tool": "geocode_location",
@@ -7,7 +7,7 @@
       "url": "https://geocoding-api.open-meteo.com/v1/search?name=Midland&count=10&language=en&format=json",
       "status": 200,
       "bytes": 3769,
-      "ms": 628
+      "ms": 533
     },
     {
       "tool": "get_renewable_forecast",
@@ -15,31 +15,39 @@
       "url": "https://api.open-meteo.com/v1/forecast?latitude=33.44838&longitude=-112.07404&hourly=temperature_2m,cloud_cover,shortwave_radiation,wind_speed_100m,wind_gusts_10m&wind_speed_unit=ms&forecast_days=5&timezone=auto",
       "status": 200,
       "bytes": 5367,
-      "ms": 545
+      "ms": 288
     },
     {
       "tool": "get_latest_prices",
       "method": "GET",
-      "url": "http://mis.nyiso.com/public/csv/realtime/20261108realtime_zone.csv",
+      "url": "http://mis.nyiso.com/public/csv/realtime/20261109realtime_zone.csv",
       "status": 200,
-      "bytes": 229535,
-      "ms": 300
+      "bytes": 9746,
+      "ms": 250
     },
     {
       "tool": "get_price_history",
       "method": "GET",
-      "url": "http://mis.nyiso.com/public/csv/realtime/20261107realtime_zone.csv",
+      "url": "http://mis.nyiso.com/public/csv/realtime/20261108realtime_zone.csv",
       "status": 200,
-      "bytes": 236858,
-      "ms": 85
+      "bytes": 234339,
+      "ms": 91
+    },
+    {
+      "tool": "get_zonal_load",
+      "method": "GET",
+      "url": "http://mis.nyiso.com/public/csv/pal/20261109pal.csv",
+      "status": 404,
+      "bytes": 196,
+      "ms": 45
     },
     {
       "tool": "get_zonal_load",
       "method": "GET",
       "url": "http://mis.nyiso.com/public/csv/pal/20261108pal.csv",
       "status": 200,
-      "bytes": 163503,
-      "ms": 47
+      "bytes": 170496,
+      "ms": 203
     },
     {
       "tool": "get_active_alerts",
@@ -47,7 +55,7 @@
       "url": "https://api.weather.gov/alerts/active?point=31.9973,-102.0779",
       "status": 200,
       "bytes": 234,
-      "ms": 302
+      "ms": 414
     },
     {
       "tool": "get_hourly_forecast",
@@ -55,23 +63,23 @@
       "url": "https://api.weather.gov/points/31.9973,-102.0779",
       "status": 200,
       "bytes": 3930,
-      "ms": 45
+      "ms": 38
     },
     {
       "tool": "get_hourly_forecast",
       "method": "GET",
       "url": "https://api.weather.gov/gridpoints/MAF/123,133/forecast/hourly",
       "status": 200,
-      "bytes": 162461,
-      "ms": 29
+      "bytes": 162329,
+      "ms": 40
     },
     {
       "tool": "get_recent_earthquakes",
       "method": "GET",
-      "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2026-10-10T04%3A11%3A35.080Z&minmagnitude=2&orderby=time&limit=500&minlatitude=30.5&maxlatitude=33.5&minlongitude=-105&maxlongitude=-100",
+      "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2026-10-10T05%3A10%3A10.495Z&minmagnitude=2&orderby=time&limit=500&minlatitude=30.5&maxlatitude=33.5&minlongitude=-105&maxlongitude=-100",
       "status": 200,
-      "bytes": 112286,
-      "ms": 600
+      "bytes": 111588,
+      "ms": 186
     },
     {
       "tool": "list_issues",
@@ -79,7 +87,7 @@
       "url": "https://api.github.com/repos/github/copilot-sdk/issues?state=open&per_page=100&sort=created&direction=desc",
       "status": 200,
       "bytes": 585395,
-      "ms": 38
+      "ms": 42
     },
     {
       "tool": "get_issue",
@@ -87,7 +95,7 @@
       "url": "https://api.github.com/repos/github/copilot-sdk/issues/2911/comments?per_page=10",
       "status": 200,
       "bytes": 2,
-      "ms": 100
+      "ms": 120
     },
     {
       "tool": "get_issue",
@@ -95,7 +103,7 @@
       "url": "https://api.github.com/repos/github/copilot-sdk/issues/2911",
       "status": 200,
       "bytes": 4060,
-      "ms": 155
+      "ms": 185
     },
     {
       "tool": "search_issues",
@@ -103,23 +111,23 @@
       "url": "https://api.github.com/search/issues?q=repo%3Agithub%2Fcopilot-sdk%20is%3Aissue%20is%3Aopen&per_page=3&sort=updated&order=desc",
       "status": 200,
       "bytes": 17900,
-      "ms": 230
+      "ms": 192
     },
     {
       "tool": "independent-check",
       "method": "GET",
-      "url": "https://earthquake.usgs.gov/fdsnws/event/1/count?minlatitude=30.5&maxlatitude=33.5&minlongitude=-105&maxlongitude=-100&minmagnitude=2&starttime=2026-10-10T04%3A11%3A35.080Z&endtime=2026-11-09T04%3A11%3A35.681Z",
+      "url": "https://earthquake.usgs.gov/fdsnws/event/1/count?minlatitude=30.5&maxlatitude=33.5&minlongitude=-105&maxlongitude=-100&minmagnitude=2&starttime=2026-10-10T05%3A10%3A10.495Z&endtime=2026-11-09T05%3A10%3A10.682Z",
       "status": 200,
       "bytes": 3,
-      "ms": 101
+      "ms": 333
     },
     {
       "tool": "independent-check",
       "method": "GET",
-      "url": "http://mis.nyiso.com/public/csv/realtime/20261108realtime_zone.csv",
+      "url": "http://mis.nyiso.com/public/csv/realtime/20261109realtime_zone.csv",
       "status": 200,
-      "bytes": 229535,
-      "ms": 50
+      "bytes": 9746,
+      "ms": 46
     },
     {
       "tool": "independent-check",
@@ -135,24 +143,24 @@
       "url": "https://api.weather.gov/points/31.9973,-102.0779",
       "status": 200,
       "bytes": 3930,
-      "ms": 89
+      "ms": 43
     }
   ],
   "checks": [
     {
       "name": "USGS event count equals the tool's total",
       "ok": true,
-      "detail": "tool=158 usgs=158"
+      "detail": "tool=157 usgs=157"
     },
     {
       "name": "NYISO price interval is recent and not in the future",
       "ok": true,
-      "detail": "interval=11/08/2026 23:10:00 age=2 min"
+      "detail": "interval=11/09/2026 00:10:00 age=0 min"
     },
     {
       "name": "NYISO N.Y.C. price equals the raw CSV row",
       "ok": true,
-      "detail": "tool=32.15 csv=32.15"
+      "detail": "tool=29.88 csv=29.88"
     },
     {
       "name": "GitHub newest open issue equals the tool's newest",
@@ -205,11 +213,11 @@
     {
       "tool": "get_zonal_load",
       "ok": true,
-      "requests": 1,
+      "requests": 2,
       "hosts": [
         "mis.nyiso.com"
       ],
-      "note": "NYISO public real-time integrated load (mis.nyiso.com)"
+      "note": "NYISO public real-time integrated load (mis.nyiso.com) (1 request(s) returned an error status before the fallback succeeded)"
     },
     {
       "tool": "get_active_alerts",

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CopilotClient, type CopilotSession, type PermissionHandler } from "@github/copilot-sdk";
 import { getAgent, systemMessageFor } from "./agents.js";
+import type { TurnRecorder } from "./telemetry.js";
 
 export type StreamEvent =
   | { type: "delta"; text: string }
@@ -65,7 +66,7 @@ export class ConversationManager {
   }
 
   /** Sends a message and streams events through `emit`. Resolves when the turn is finished. */
-  async chat(conversationId: string, agentId: string, message: string, model: string | undefined, emit: (e: StreamEvent) => void, signal: AbortSignal) {
+  async chat(conversationId: string, agentId: string, message: string, model: string | undefined, emit: (e: StreamEvent) => void, signal: AbortSignal, rec?: TurnRecorder) {
     let convo = this.conversations.get(conversationId);
     if (convo && (convo.agentId !== agentId || convo.model !== model)) {
       await this.reset(conversationId);
@@ -89,6 +90,9 @@ export class ConversationManager {
           break;
         case "tool.execution_complete":
           emit({ type: "tool_end", id: ev.data.toolCallId, success: ev.data.success, result: ev.data.result?.content ?? ev.data.error?.message ?? "" });
+          break;
+        case "assistant.usage":
+          rec?.usage(ev.data);
           break;
         case "session.error":
           emit({ type: "error", message: ev.data.message });

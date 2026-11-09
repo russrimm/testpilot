@@ -79,8 +79,11 @@ for (const [name, args] of plan) {
   const res = await call(name, args);
   out[name] = res;
   const reqs = log.slice(before).filter((r) => r.tool === name);
-  const failed = !!res?.error || reqs.some((r) => r.status >= 400);
-  results.push({ tool: name, ok: !failed && reqs.length > 0, requests: reqs.length, hosts: [...new Set(reqs.map((r) => new URL(r.url).host))], note: res?.source ?? res?.error ?? "" });
+  // A tool passes when it returned data (no error) and at least one request succeeded. A 404 for a file the source has not
+  // published yet (NYISO just after midnight New York time) followed by a successful fallback is reported, not failed.
+  const failedReqs = reqs.filter((r) => r.status >= 400).length;
+  const failed = !!res?.error || !reqs.some((r) => r.status < 400);
+  results.push({ tool: name, ok: !failed && reqs.length > 0, requests: reqs.length, hosts: [...new Set(reqs.map((r) => new URL(r.url).host))], note: `${res?.source ?? res?.error ?? ""}${failedReqs ? ` (${failedReqs} request(s) returned an error status before the fallback succeeded)` : ""}` });
 }
 const toolRequests = log.length;
 

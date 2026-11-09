@@ -7,11 +7,23 @@ import { agents } from "./agents.js";
 import { ConversationManager, type StreamEvent } from "./sessions.js";
 import { StudioRuntime } from "./studio.js";
 import { studioSchemaName } from "./studioNames.js";
+import { Telemetry } from "./telemetry.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const app = Fastify({ logger: { level: "info" } });
 const manager = new ConversationManager();
 const studio = new StudioRuntime();
+const telemetry = new Telemetry(process.env.BROPILOT_DATA_DIR ?? join(root, "data"));
+telemetry.copilotCheck = async () => {
+  const s = await manager.authStatus();
+  return { ok: !!s.isAuthenticated, detail: s.isAuthenticated ? `signed in as ${s.login}` : "Copilot is not authenticated. Run `gh auth login` or set GH_TOKEN." };
+};
+
+const WINDOWS: Record<string, number> = { "15m": 900_000, "1h": 3_600_000, "24h": 86_400_000, "7d": 604_800_000 };
+
+app.get<{ Querystring: { window?: string } }>("/api/metrics", async (req) => telemetry.metrics(WINDOWS[req.query.window ?? "1h"] ?? WINDOWS["1h"]));
+
+app.get("/metrics", async (_req, reply) => reply.header("Content-Type", "text/plain; version=0.0.4").send(telemetry.prometheus()));
 
 app.get("/api/agents", async () =>
   agents.map(({ prompt, tools, ...a }) => ({
@@ -55,16 +67,24 @@ app.post<{ Body: { conversationId: string; agentId: string; message: string; mod
   reply.hijack();
   const res = reply.raw;
   res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
-  const emit = (e: StreamEvent) => res.write(`data: ${JSON.stringify(e)}\n\n`);
+  const kind = runtime === "studio" ? "studio" : "sdk";
+  const rec = telemetry.begin({ agentId, runtime: kind, model: kind === "sdk" ? model || undefined : undefined, conversationId });
+  const emit = (e: StreamEvent) => {
+    rec.observe(e);
+    res.write(`data: ${JSON.stringify(e)}\n\n`);
+  };
 
   const ac = new AbortController();
   res.on("close", () => ac.abort());
+  let thrown: string | undefined;
   try {
-    if (runtime === "studio") await studio.chat(conversationId, agentId, message, emit, ac.signal);
-    else await manager.chat(conversationId, agentId, message, model || undefined, emit, ac.signal);
+    if (kind === "studio") await studio.chat(conversationId, agentId, message, emit, ac.signal);
+    else await manager.chat(conversationId, agentId, message, model || undefined, emit, ac.signal, rec);
   } catch (e) {
-    emit({ type: "error", message: (e as Error).message });
+    thrown = (e as Error).message;
+    emit({ type: "error", message: thrown });
   } finally {
+    rec.finish(ac.signal.aborted, thrown);
     res.end();
   }
 });
@@ -80,8 +100,10 @@ if (existsSync(dist)) await app.register(fastifyStatic, { root: dist });
 
 const port = Number(process.env.PORT ?? 3001);
 await app.listen({ port, host: "127.0.0.1" });
+telemetry.startProbes();
 
 const shutdown = async () => {
+  telemetry.stop();
   await app.close();
   await manager.shutdown();
   process.exit(0);

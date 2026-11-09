@@ -17,6 +17,7 @@ console.log(`agents: ${agents.length}`);
 if (agents.length !== 5) throw new Error("expected exactly 5 agents");
 
 let failed = false;
+const metricsBefore = ((await (await fetch(`${base}/api/metrics?window=15m`)).json()) as any).totals;
 for (const c of cases) {
   const res = await fetch(`${base}/api/chat`, {
     method: "POST",
@@ -32,6 +33,26 @@ for (const c of cases) {
   const errors = events.filter((e) => e.type === "error").map((e) => e.message);
   const ok = tools.includes(c.expectTool) && toolErrors.length === 0 && reply.length > 80 && events.at(-1)?.type === "done" && errors.length === 0;
   console.log(`${ok ? "PASS" : "FAIL"} ${c.agentId} tools=[${tools.join(",")}] replyChars=${reply.length}`, [...errors, ...toolErrors]);
+  if (!ok) failed = true;
+}
+
+// Monitoring pipeline: the turns above must show up in the metrics with real credits, tool stats and source probes.
+const before = metricsBefore;
+const m = (await (await fetch(`${base}/api/metrics?window=15m`)).json()) as any;
+const checks: [string, boolean, string][] = [
+  ["turns recorded", m.totals.turns - before.turns >= cases.length, `${m.totals.turns - before.turns} new turns`],
+  ["no failed turns", m.totals.errors - before.errors === 0, `${m.totals.errors - before.errors} new failures`],
+  ["AI credits captured", m.totals.aiCredits > before.aiCredits, `${(m.totals.aiCredits - before.aiCredits).toFixed(2)} credits`],
+  ["tool calls captured", m.totals.toolCalls > before.toolCalls, `${m.totals.toolCalls - before.toolCalls} tool calls`],
+  ["every agent has turns", m.agents.every((a: any) => a.turns > 0), m.agents.map((a: any) => `${a.agentId}=${a.turns}`).join(" ")],
+  ["upstream calls recorded", m.totals.upstreamCalls > before.upstreamCalls, `${m.totals.upstreamCalls - before.upstreamCalls} calls`],
+  ["all 5 sources probed and up", m.upstream.length === 5 && m.upstream.every((u: any) => u.status === "up"), m.upstream.map((u: any) => `${u.id}:${u.status}`).join(" ")],
+  ["Copilot SDK probed", m.copilot?.ok === true, m.copilot?.detail ?? "not probed yet"],
+];
+const prom = await (await fetch(`${base}/metrics`)).text();
+checks.push(["prometheus output", /bropilot_turns_total\{/.test(prom) && /bropilot_ai_credits_total\{/.test(prom) && /bropilot_upstream_up\{/.test(prom), `${prom.split("\n").length} lines`]);
+for (const [name, ok, detail] of checks) {
+  console.log(`${ok ? "PASS" : "FAIL"} monitoring: ${name} (${detail})`);
   if (!ok) failed = true;
 }
 process.exit(failed ? 1 : 0);

@@ -5,7 +5,7 @@ const BASE = "http://mis.nyiso.com/public/csv";
 const cache = new Map<string, { at: number; rows: Record<string, string>[] }>();
 
 /** yyyymmdd for a date in New York time, which NYISO uses to name its daily files. */
-function nyDate(daysAgo = 0): string {
+export function nyDate(daysAgo = 0): string {
   const d = new Date(Date.now() - daysAgo * 86_400_000);
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
   return parts.replaceAll("-", "");
@@ -60,8 +60,8 @@ export const latestPricesTool = tool(
   [],
   () =>
     safely(async () => {
-      let pool = actuals(await daily("realtime", "realtime_zone"));
-      if (!pool.length) pool = await daily("realtime", "realtime_zone", 1); // just after midnight, today's file has no actuals yet
+      let pool = actuals(await daily("realtime", "realtime_zone").catch(() => []));
+      if (!pool.length) pool = await daily("realtime", "realtime_zone", 1); // just after midnight, today's file is missing or has no actuals yet
       const rows = latest(pool);
       return {
         source: "NYISO public real-time zonal LBMP (mis.nyiso.com)",
@@ -84,7 +84,7 @@ export const priceHistoryTool = tool<{ zone: string; hours?: number }>(
   ({ zone, hours }) =>
     safely(async () => {
       const span = Math.min(48, Math.max(1, Math.round(hours ?? 12)));
-      const today = actuals(await daily("realtime", "realtime_zone"));
+      const today = actuals(await daily("realtime", "realtime_zone").catch(() => []));
       const rows = [...(await daily("realtime", "realtime_zone", 1).catch(() => [])), ...today].filter((r) => r.Name.toLowerCase() === zone.toLowerCase());
       if (!rows.length) return { error: `No data for zone '${zone}'. Call get_latest_prices to list valid zone names.` };
       const recent = rows.slice(-span * 12);
@@ -111,7 +111,8 @@ export const zonalLoadTool = tool(
   [],
   () =>
     safely(async () => {
-      const rows = latest(await daily("pal", "pal"));
+      // The load file for a new day is published later than the price file, so just after midnight use yesterday's.
+      const rows = latest(await daily("pal", "pal").catch(() => daily("pal", "pal", 1)));
       const zones = rows.map((r) => ({ zone: r.Name, loadMw: +num(r.Load).toFixed(1) }));
       return {
         source: "NYISO public real-time integrated load (mis.nyiso.com)",

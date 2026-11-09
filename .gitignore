@@ -3,6 +3,8 @@ web/dist/
 copilot-studio/dist/
 .env
 .msal-cache.json
+# Monitoring history (turns, upstream calls) is local runtime data
+data/
 
 # Local tooling and editor state
 .agents/

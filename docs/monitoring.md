@@ -1,0 +1,122 @@
+# Monitoring
+
+Bropilot monitors all agent activity from inside the app. There is nothing extra to deploy, no new Azure resources and
+**no added cost**: the dashboard is served by the same server, history is a local file, and the data sources are probed
+with free calls. Open it from the **Monitoring** tab (or `http://127.0.0.1:3001/#monitor`).
+
+![Monitoring dashboard, top](monitoring/dashboard-top.png)
+![Monitoring dashboard, bottom](monitoring/dashboard-bottom.png)
+
+*Captured from live activity, with the real tool failure described [below](#a-real-problem-it-caught).*
+
+## What is monitored
+
+| Signal | How it is collected | Shown as |
+|---|---|---|
+| **Every agent turn**, on both runtimes (Copilot SDK and Copilot Studio) | The chat route wraps each turn: outcome, duration, time to first token | Turns, success-rate ring, p50/p95/p99 latency, turns-over-time chart, recent-turns strip and table |
+| **Tool calls** | Start and end events per call; a result that starts with `{"error"` counts as failed | Per-tool calls, error rate, avg and p95 latency |
+| **Tokens and AI credits** (SDK) | The SDK's per-call `assistant.usage` events, including the server-reported credits | Credits, USD ($0.01 per credit), tokens in/out/cached, per agent and per model |
+| **Copilot Studio usage** | Turn count and latency; credits are a floor from the published rate (2 per answer) | Marked "estimate, not measured" everywhere it appears |
+| **Real calls to the data sources** | A hook in the shared HTTP client records host, latency and status for every call an agent's tool makes | "Agent calls" and p95 per source |
+| **Data-source health** | Probes every 2 minutes (see below) | Up/degraded/down status, latency, uptime, trend sparkline |
+| **Copilot SDK connection** | Authentication check every 2 minutes | Up/down with the signed-in account |
+| **In flight now** | Counted while a turn is running | Tile |
+
+### Data-source probes
+
+| Source | Probe | Extra signal |
+|---|---|---|
+| GitHub | `GET /rate_limit` (does not use up quota) | **Rate-limit remaining** with a quota bar |
+| NOAA Weather Service | `GET api.weather.gov/` | |
+| USGS Earthquakes | `GET /fdsnws/event/1/version` | |
+| NYISO | `HEAD` of today's price file (yesterday's just after midnight New York time) | **Data freshness** from `Last-Modified` |
+| Open-Meteo | A one-hour forecast for a fixed point | |
+
+Status: **up** (last probe succeeded in under 5 s), **degraded** (last probe failed or was slow), **down** (the last two
+or more probes failed). Status is always shown with an icon and a word, not only a color.
+
+## Alert rules (all evaluated over the selected time window)
+
+| Condition | Warning | Critical | Minimum sample |
+|---|---|---|---|
+| Turn failure rate | 5% or more | 20% or more | 5 finished turns |
+| One agent failing | n/a | 50% or more of its turns | 3 turns |
+| Tool error rate | 10% or more | 25% or more | 5 tool calls |
+| Turn latency p95 | above 60 s | above 120 s | 3 turns |
+| Data source | degraded | down | n/a |
+| GitHub rate limit | 10% or 5 requests left | 0 left | n/a |
+| NYISO data freshness | file older than 30 min | n/a | n/a |
+| Copilot SDK | n/a | not authenticated or unreachable | n/a |
+| Daily AI-credit budget (optional) | 80% of budget | 100% of budget | set `MONITOR_CREDIT_BUDGET_PER_DAY` |
+
+Overall health is **Critical** if any alert is critical, **Degraded** if any is a warning, **Healthy** otherwise, and
+**No activity yet** before the first turn. The Monitoring tab shows the current state as a colored dot, polled every 15 s.
+Aborted turns (the user pressed Stop) are shown but excluded from success rate and latency. The minimum samples stop a
+single failure from turning a quiet dashboard red. The rules are unit tested (`npm test`, 15 tests).
+
+## A real problem it caught
+
+While generating the first real traffic for this dashboard, the Grid & Market Analyst's `get_zonal_load` tool failed with
+`mis.nyiso.com returned HTTP 404`. The dashboard showed the tool at 100% errors and raised "Elevated tool error rate".
+Cause: it was just past midnight in New York, and NYISO publishes the new day's load file later than the price file. The
+agent had still answered (using the price data) so the turn counted as successful, which is exactly why tool-level
+monitoring matters. The three NYISO tools and the health probe now fall back to the previous day's file. The failed
+call remains in the history and in the screenshot above.
+
+## Endpoints
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/metrics?window=15m\|1h\|24h\|7d` | Full JSON snapshot used by the dashboard (health, alerts, totals, series, agents, tools, sources, recent turns) |
+| `GET /metrics` | Prometheus text format. Counters cover the current process so they stay monotonic |
+
+Prometheus series: `bropilot_turns_total{agent,runtime,status}`, `bropilot_turn_duration_seconds_sum`,
+`bropilot_turn_duration_p95_seconds`, `bropilot_tool_calls_total{tool,status}`, `bropilot_ai_credits_total{agent,model}`,
+`bropilot_tokens_total{type}`, `bropilot_upstream_up{source}`, `bropilot_upstream_probe_ms`, `bropilot_active_turns`,
+`bropilot_health` (0 healthy, 1 degraded, 2 critical).
+
+```yaml
+# prometheus.yml (Grafana, Azure Monitor managed Prometheus, or any scraper)
+scrape_configs:
+  - job_name: bropilot
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["127.0.0.1:3001"]
+```
+
+Scraping only helps if the scraper can reach the server; it binds to `127.0.0.1` by default. Sending the metrics to a
+hosted service (Azure Monitor, Application Insights, Grafana Cloud) is optional and **would add cost**, see
+[cost.md](cost.md).
+
+## Data, privacy and limits
+
+- **Stored locally** in `data/telemetry.jsonl` (gitignored): per turn the agent, runtime, model, outcome, timings, tool
+  names and outcomes, token and credit counts, and a short error message. **Prompts and answers are not stored.** The
+  conversation id is truncated to 8 characters. Set `BROPILOT_DATA_DIR` to move it.
+- **Retention:** 7 days. Expired and corrupt lines are removed on every start, and memory is capped at 10,000 turns.
+- **Visibility:** only turns that go through this app, on either runtime. Chats in Copilot Studio's own test panel or in
+  other channels are not seen. Studio-side credit consumption is shown only as an estimate; the real figure is in the
+  Power Platform admin center.
+- **Single process:** history and probes live in the Node process. Running several instances gives several separate views.
+- **Not authenticated:** `/api/metrics` and `/metrics` have no login because the server listens on localhost only. Put
+  authentication in front of them before exposing the port.
+
+## Configuration
+
+| Variable | Default | Effect |
+|---|---|---|
+| `MONITOR_CREDIT_BUDGET_PER_DAY` | unset | Raises warning at 80% and critical at 100% of this many AI credits in 24 hours |
+| `BROPILOT_DATA_DIR` | `./data` | Where `telemetry.jsonl` is kept |
+| `GITHUB_TOKEN` | unset | Raises the GitHub quota the dashboard shows from 60 to 5,000 per hour |
+
+## Verify it
+
+```bash
+npm test               # 15 unit tests: aggregation, percentiles, every alert threshold, persistence, Prometheus format
+npm start              # then, in another terminal:
+npm run smoke          # chats with all 5 agents and checks the monitoring pipeline end to end
+npm run monitor:shot   # re-captures the screenshots above from live activity
+```
+
+The unit tests use synthetic records in a temporary folder so thresholds can be exercised without disturbing real data.
+The dashboard itself only ever shows real activity.

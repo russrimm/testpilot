@@ -148,11 +148,17 @@ contains the advisory rows after it).
   markers (the two expected mentions are the UI banner saying nothing is simulated and the chat box's HTML
   `placeholder` attribute). No mock-data libraries are dependencies (faker, msw, nock, json-server, miragejs and others
   were checked) and there are no bundled data files under `server/`.
-- **Runtime:** every one of the 11 tools was called with real arguments while all outbound HTTP was logged: 13 requests, all
-  status 200, with real payload sizes (for example the NYISO price file is about 230 KB). Each tool contacted a public host and none returned an error.
-- **Independent agreement:** USGS count equals the tool's total (158 = 158); the NYISO interval was 2 minutes old and not in
-  the future; N.Y.C. price equals the raw CSV row ($32.15); GitHub's newest open issue equals the tool's (#2911); the NWS
-  location matches (Midland).
+- **Runtime:** every one of the 11 tools was called with real arguments while all outbound HTTP was logged (the numbers
+  below are from the latest run, so they change with each `npm run audit`; see
+  [`proof/no-mock-audit.md`](proof/no-mock-audit.md) and the screenshot above). Responses carry real payload sizes (for example the NYISO
+  price file is about 230 KB). Each tool contacted a public host and returned data. In the latest run one request returned
+  HTTP 404: the audit ran just after midnight New York time, when NYISO had not yet published the new day's load file,
+  and the tool correctly fell back to the previous day's file. The audit passes a tool when it returns data and at least
+  one request succeeded, and it reports any error statuses instead of hiding them.
+- **Independent agreement:** at the original capture the USGS count equaled the tool's total (158 = 158), the NYISO
+  interval was 2 minutes old and not in the future, the N.Y.C. price equaled the raw CSV row ($32.15), GitHub's newest open
+  issue equaled the tool's (#2911) and the NWS location matched (Midland). The latest run repeats these checks with
+  current values (for example USGS 157 = 157).
 - The agents can only reach six public hosts, all in `server/sources/`: `api.open-meteo.com`,
   `geocoding-api.open-meteo.com`, `mis.nyiso.com`, `api.weather.gov`, `earthquake.usgs.gov` and `api.github.com`.
 - The session permission handler rejects shell, file and arbitrary URL access, so an agent cannot read data from anywhere else.
