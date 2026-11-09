@@ -15,6 +15,11 @@ fetched.
 | Energy | Renewable Output Forecaster | Open-Meteo irradiance and 100 m wind, converted to indicative solar/wind capacity factors |
 | Cross-industry | **Mission Control** (orchestrator) | No data tools of its own: delegates to the six specialists above (each its own session, in parallel) and merges their live answers into one brief with a per-specialist cost table. Copilot SDK only |
 
+**Microsoft Foundry managed Copilot harness agents:** three specialists (Zero-Day Triage, Field Weather Advisor, Induced
+Seismicity Monitor) are also deployed as Foundry Prompt agents on the Copilot harness, which call the live APIs themselves
+with the harness's web tool and shell. Their numbers matched USGS and the SDK agent in live tests. See
+[docs/harness.md](docs/harness.md) (source in `foundry-harness/`, regenerate with `npm run harness:generate`).
+
 Agents cite sources and data timestamps, and report tool errors instead of guessing. Outputs are informational, not
 operational or financial advice; the weather and seismicity thresholds are general screening rules, not site procedures.
 
