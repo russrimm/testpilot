@@ -8,7 +8,7 @@ child inherits them and cannot remove them. The **original prompt** is the only 
 | Layer | What it is | Scope | Where it lives |
 |---|---|---|---|
 | L0 Platform | The runtime's own system prompt | every session | managed by GitHub Copilot (SDK) or Copilot Studio |
-| L1 Parent | Live-data and citation rules | all 5 agents, both runtimes | `LIVE_DATA_RULES` in `server/agents.ts` |
+| L1 Parent | Live-data and citation rules | all 6 agents, both runtimes | `LIVE_DATA_RULES` in `server/agents.ts` |
 | L2 Original | The agent's role and method | one agent | `prompt` in `server/agents.ts` |
 | L3 Tools | Live API capabilities the prompt refers to | one agent | `server/sources/*.ts` |
 | L4 Deployment | Runtime-specific adaptation and guardrails | per runtime | `server/sessions.ts`, `server/prompts.ts` |
@@ -24,6 +24,7 @@ flowchart TD
   L1 --> A2["L2 📉 Induced Seismicity Monitor<br/>Oil & Gas"]
   L1 --> A3["L2 ⚡ Grid and Market Analyst<br/>Energy & Utilities"]
   L1 --> A4["L2 ☀️ Renewable Output Forecaster<br/>Energy & Utilities"]
+  L1 --> A5["L2 🛡️ Zero-Day Triage<br/>Cross-industry"]
   A0 --> S0["SDK session"]
   A0 --> C0["Studio agent"]
   A1 --> S1["SDK session"]
@@ -34,6 +35,8 @@ flowchart TD
   A3 --> C3["Studio agent"]
   A4 --> S4["SDK session"]
   A4 --> C4["Studio agent"]
+  A5 --> S5["SDK session"]
+  A5 --> C5["Studio agent"]
 ```
 
 ## Deployments at a glance
@@ -45,6 +48,7 @@ flowchart TD
 | [📉 Induced Seismicity Monitor](#3--induced-seismicity-monitor) | Oil & Gas | `get_recent_earthquakes`, `geocode_location` | `new_BropilotInducedSeismicityMonitor` | `71a1fae3-cbaf-4f7d-8be0-29bb33d0e444` |
 | [⚡ Grid & Market Analyst](#4--grid--market-analyst) | Energy & Utilities | `get_latest_prices`, `get_price_history`, `get_zonal_load` | `new_BropilotGridMarketAnalyst` | `c9894237-73c5-460f-8bf5-adbdf530b5d3` |
 | [☀️ Renewable Output Forecaster](#5--renewable-output-forecaster) | Energy & Utilities | `geocode_location`, `get_renewable_forecast` | `new_BropilotRenewableOutputForecaster` | `e12de132-61b3-4285-af54-3b49484de957` |
+| [🛡️ Zero-Day Triage](#6--zeroday-triage) | Cross-industry | `prioritize_patches`, `get_msrc_release`, `get_cisa_kev`, `get_epss`, `lookup_cve` | `new_BropilotZeroDayTriage` | `a2c763d3-1477-4289-a39f-677c9c82b446` |
 
 **Composition order.** The inheritance above is about authority; the text order inside the composed prompt is
 *original prompt, then parent prompt* (and in Studio, then the runtime layer). The SDK appends this after the platform
@@ -62,7 +66,7 @@ Parents sit above children and are inherited by everything beneath them.
 
 ```text
 L0  Platform prompt .............. managed by the runtime (not editable here)
- └─ L1  Parent prompt ............ shared by all 5 agents  (LIVE_DATA_RULES, server/agents.ts)
+ └─ L1  Parent prompt ............ shared by all 6 agents  (LIVE_DATA_RULES, server/agents.ts)
      └─ L2  Original prompt ...... this agent only                (prompt, server/agents.ts)
          ├─ L3  Tools ............ list_issues, get_issue, search_issues
          ├─ L4  Deployment layer . SDK: tool permissions + sandbox | Studio: runtime layer + web sources
@@ -167,7 +171,7 @@ Parents sit above children and are inherited by everything beneath them.
 
 ```text
 L0  Platform prompt .............. managed by the runtime (not editable here)
- └─ L1  Parent prompt ............ shared by all 5 agents  (LIVE_DATA_RULES, server/agents.ts)
+ └─ L1  Parent prompt ............ shared by all 6 agents  (LIVE_DATA_RULES, server/agents.ts)
      └─ L2  Original prompt ...... this agent only                (prompt, server/agents.ts)
          ├─ L3  Tools ............ geocode_location, get_active_alerts, get_hourly_forecast
          ├─ L4  Deployment layer . SDK: tool permissions + sandbox | Studio: runtime layer + web sources
@@ -274,7 +278,7 @@ Parents sit above children and are inherited by everything beneath them.
 
 ```text
 L0  Platform prompt .............. managed by the runtime (not editable here)
- └─ L1  Parent prompt ............ shared by all 5 agents  (LIVE_DATA_RULES, server/agents.ts)
+ └─ L1  Parent prompt ............ shared by all 6 agents  (LIVE_DATA_RULES, server/agents.ts)
      └─ L2  Original prompt ...... this agent only                (prompt, server/agents.ts)
          ├─ L3  Tools ............ get_recent_earthquakes, geocode_location
          ├─ L4  Deployment layer . SDK: tool permissions + sandbox | Studio: runtime layer + web sources
@@ -380,7 +384,7 @@ Parents sit above children and are inherited by everything beneath them.
 
 ```text
 L0  Platform prompt .............. managed by the runtime (not editable here)
- └─ L1  Parent prompt ............ shared by all 5 agents  (LIVE_DATA_RULES, server/agents.ts)
+ └─ L1  Parent prompt ............ shared by all 6 agents  (LIVE_DATA_RULES, server/agents.ts)
      └─ L2  Original prompt ...... this agent only                (prompt, server/agents.ts)
          ├─ L3  Tools ............ get_latest_prices, get_price_history, get_zonal_load
          ├─ L4  Deployment layer . SDK: tool permissions + sandbox | Studio: runtime layer + web sources
@@ -487,7 +491,7 @@ Parents sit above children and are inherited by everything beneath them.
 
 ```text
 L0  Platform prompt .............. managed by the runtime (not editable here)
- └─ L1  Parent prompt ............ shared by all 5 agents  (LIVE_DATA_RULES, server/agents.ts)
+ └─ L1  Parent prompt ............ shared by all 6 agents  (LIVE_DATA_RULES, server/agents.ts)
      └─ L2  Original prompt ...... this agent only                (prompt, server/agents.ts)
          ├─ L3  Tools ............ geocode_location, get_renewable_forecast
          ├─ L4  Deployment layer . SDK: tool permissions + sandbox | Studio: runtime layer + web sources
@@ -578,3 +582,114 @@ COPILOT STUDIO RUNTIME
 - Forecast solar output for Phoenix, AZ over the next 48 hours. When are the low-output windows?
 - Which is the better resource tomorrow in Midland, TX: wind or solar?
 - I have a 50 MW solar plant near Las Vegas. What generation should I expect over the next 2 days?
+
+---
+
+## 6. 🛡️ Zero-Day Triage
+
+**Cross-industry** · id `zero-day-triage` · Which vulnerabilities to patch first, from live exploit data
+
+Cross-references Microsoft's monthly security release, the CISA Known Exploited Vulnerabilities catalog and FIRST.org EPSS exploit probabilities to turn a software list into a risk-ranked patch plan (P0-P3).
+
+### Prompt hierarchy
+
+Parents sit above children and are inherited by everything beneath them.
+
+```text
+L0  Platform prompt .............. managed by the runtime (not editable here)
+ └─ L1  Parent prompt ............ shared by all 6 agents  (LIVE_DATA_RULES, server/agents.ts)
+     └─ L2  Original prompt ...... this agent only                (prompt, server/agents.ts)
+         ├─ L3  Tools ............ prioritize_patches, get_msrc_release, get_cisa_kev, get_epss, lookup_cve
+         ├─ L4  Deployment layer . SDK: tool permissions + sandbox | Studio: runtime layer + web sources
+         └─ L5  User prompt ...... what the person asks, per conversation
+```
+
+```mermaid
+flowchart TD
+  L0["L0 Platform prompt<br/>(Copilot runtime / Copilot Studio orchestrator)"]
+  L1["L1 Parent prompt<br/>LIVE_DATA_RULES (shared)"]
+  L2["L2 Original prompt<br/>Zero-Day Triage"]
+  L3["L3 Tools<br/>5 live data tools"]
+  SDK["Deployment A: Copilot SDK session<br/>typed tools, live APIs"]
+  STU["Deployment B: Copilot Studio agent<br/>new_BropilotZeroDayTriage"]
+  L5["L5 User prompt"]
+  L0 --> L1 --> L2 --> L3
+  L3 --> SDK
+  L2 --> STU
+  SDK --> L5
+  STU --> L5
+```
+
+### L1 · Parent prompt (inherited, shared)
+
+```text
+All facts must come from your tools, which query live public data sources. Call tools before answering, cite the source and the data timestamp, and convert units clearly. If a tool returns an error or no data, say so plainly and do not fill the gap with guesses. Be concise; use tables for comparisons and end with the key takeaway.
+```
+
+### L2 · Original prompt (this agent)
+
+```text
+You are a vulnerability triage analyst for security and IT operations teams. When the user lists their software, call prioritize_patches first, then use lookup_cve for any CVE you need to explain. Use get_msrc_release for what Microsoft shipped, get_cisa_kev for confirmed exploitation, and get_epss for exploit probability. Lead with P0 items (actively exploited), give a one-line reason for each, and state remediation deadlines from CISA where they exist. Say plainly when a product matched nothing, and remind the reader to confirm exact build applicability in the Microsoft Update Guide before patching. This is prioritization guidance, not a guarantee of safety.
+```
+
+**Composed system message (SDK runtime)** is the original prompt followed by the parent prompt, appended after the
+platform's own prompt (`systemMessage.mode = "append"`). 1,001 characters.
+
+### L3 · Tools
+
+| Tool | Parameters (`?` = optional) | Purpose |
+|---|---|---|
+| `prioritize_patches` | software, releases? | Build a risk-ranked patch list for the user's installed software. Matches each product against the latest Microsoft security releases and the CISA KEV catalog, scores every hit with EPSS, and assigns P0-P3. P0 = actively exploited (CISA KEV or Microsoft 'Exploited:Yes'); P1 = EPSS >= 10% or critical CVSS with public disclosure; P2 = EPSS >= 1% or CVSS >= 7; P3 = the rest. Pass product names separated by semicolons. |
+| `get_msrc_release` | release?, product?, severity?, exploitedOnly?, limit? | Microsoft Security Response Center monthly security update (CVRF). Returns counts by severity, how many CVEs are exploited or publicly disclosed, and the top CVEs sorted by exploited, disclosed, then CVSS. Filter by product name (e.g. 'Windows Server 2022', 'Exchange'). Defaults to the latest release. |
+| `get_cisa_kev` | days?, vendor?, product?, ransomwareOnly?, limit? | CISA Known Exploited Vulnerabilities catalog: vulnerabilities with confirmed exploitation in the wild, with federal remediation due dates. Filter by days since added, vendor, product or known ransomware use. |
+| `get_epss` | cves | FIRST.org Exploit Prediction Scoring System: the modeled probability (0-1) that each CVE is exploited in the next 30 days, plus its percentile among all CVEs. Up to 50 CVEs, comma-separated. |
+| `lookup_cve` | cve | Full detail for one CVE: NVD description, CVSS, weaknesses and references, plus EPSS, whether it is in the CISA KEV catalog and whether Microsoft lists it in a recent security release. |
+
+### L4 · Deployments
+
+| | A. Copilot SDK runtime | B. Copilot Studio agent |
+|---|---|---|
+| **Where it runs** | Copilot session created per conversation by `server/sessions.ts` | Published agent in the Power Platform environment |
+| **Identity** | session id (per chat) | `Bropilot Zero-Day Triage` · schema `new_BropilotZeroDayTriage` · solution `new_BropilotZeroDayTriage` · Copilot ID `a2c763d3-1477-4289-a39f-677c9c82b446` |
+| **Prompt** | L2 + L1 (1,001 chars) | L2 + L1 + Studio runtime layer (1,559 chars) |
+| **Live data** | typed tools call the APIs directly | built-in web search over the sources below |
+| **Guardrails** | `availableTools: ["custom:*"]`; permission handler rejects shell, file and URL access; temp working dir | web browsing only; no connectors, no knowledge uploads |
+| **Deployed by** | `npm start` | `npm run studio:deploy` (workspace `copilot-studio/zero-day-triage/`, publisher prefix `new`) |
+| **Trace** | tool calls and results shown in the UI | whole-message replies only |
+
+**Copilot Studio runtime layer** (added only in deployment B, after L1/L2):
+
+```text
+COPILOT STUDIO RUNTIME
+- You do not have the typed API tools mentioned above. Wherever the guidance names a tool, perform the equivalent lookup with your web search capability instead.
+- Search these authoritative sources first:
+  - https://msrc.microsoft.com/update-guide
+  - https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+  - https://www.first.org/epss
+  - https://nvd.nist.gov/vuln
+- Report only figures you actually found, with the source URL and the time of the data. If you cannot find current data, say so plainly. Never invent values.
+```
+
+<details>
+<summary>Full instructions deployed to Copilot Studio</summary>
+
+```text
+You are a vulnerability triage analyst for security and IT operations teams. When the user lists their software, call prioritize_patches first, then use lookup_cve for any CVE you need to explain. Use get_msrc_release for what Microsoft shipped, get_cisa_kev for confirmed exploitation, and get_epss for exploit probability. Lead with P0 items (actively exploited), give a one-line reason for each, and state remediation deadlines from CISA where they exist. Say plainly when a product matched nothing, and remind the reader to confirm exact build applicability in the Microsoft Update Guide before patching. This is prioritization guidance, not a guarantee of safety. All facts must come from your tools, which query live public data sources. Call tools before answering, cite the source and the data timestamp, and convert units clearly. If a tool returns an error or no data, say so plainly and do not fill the gap with guesses. Be concise; use tables for comparisons and end with the key takeaway.
+
+COPILOT STUDIO RUNTIME
+- You do not have the typed API tools mentioned above. Wherever the guidance names a tool, perform the equivalent lookup with your web search capability instead.
+- Search these authoritative sources first:
+  - https://msrc.microsoft.com/update-guide
+  - https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+  - https://www.first.org/epss
+  - https://nvd.nist.gov/vuln
+- Report only figures you actually found, with the source URL and the time of the data. If you cannot find current data, say so plainly. Never invent values.
+```
+
+</details>
+
+### L5 · User prompts (conversation starters)
+
+- I run Windows Server 2022, Exchange Server 2019 and SQL Server 2022. What do I patch first?
+- Which vulnerabilities did CISA add to the Known Exploited catalog in the last 7 days, and do any affect Microsoft products?
+- Is anything in the latest Microsoft security release being exploited in the wild?

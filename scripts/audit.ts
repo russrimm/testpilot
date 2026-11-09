@@ -72,6 +72,11 @@ const plan: [string, object][] = [
   ["list_issues", { repo: "github/copilot-sdk", limit: 3 }],
   ["get_issue", { repo: "github/copilot-sdk", number: first.issues[0].number }],
   ["search_issues", { query: "repo:github/copilot-sdk is:issue is:open", limit: 3 }],
+  ["get_msrc_release", { limit: 3 }],
+  ["get_cisa_kev", { days: 30, limit: 5 }],
+  ["get_epss", { cves: "CVE-2024-3400,CVE-2023-4966" }],
+  ["lookup_cve", { cve: "CVE-2024-3400" }],
+  ["prioritize_patches", { software: "Windows Server 2022; Fortinet FortiOS" }],
 ];
 const out: Record<string, any> = {};
 for (const [name, args] of plan) {
@@ -115,6 +120,18 @@ const nwsCity = nws.properties.relativeLocation.properties.city;
 checks.push({ name: "NWS location equals the tool's location", ok: out.get_hourly_forecast.location.startsWith(nwsCity), detail: `tool=${out.get_hourly_forecast.location} nws=${nwsCity}` });
 
 globalThis.fetch = realFetch;
+
+const kevRaw = (await (await fetch("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json")).json()) as any;
+checks.push({ name: "CISA KEV catalog total equals the tool's", ok: kevRaw.count === out.get_cisa_kev.catalogTotal && kevRaw.catalogVersion === out.get_cisa_kev.catalogVersion, detail: `tool=${out.get_cisa_kev.catalogTotal} (v${out.get_cisa_kev.catalogVersion}) cisa=${kevRaw.count} (v${kevRaw.catalogVersion})` });
+
+const epssRaw = (await (await fetch("https://api.first.org/data/v1/epss?cve=CVE-2024-3400")).json()) as any;
+checks.push({ name: "EPSS score equals FIRST.org's", ok: Number(epssRaw.data[0].epss) === out.get_epss.results[0].epss, detail: `tool=${out.get_epss.results[0].epss} first=${Number(epssRaw.data[0].epss)}` });
+
+const msrcRaw = (await (await fetch(`https://api.msrc.microsoft.com/cvrf/v3.0/cvrf/${out.get_msrc_release.release}`, { headers: { Accept: "application/json" } })).json()) as any;
+checks.push({ name: "MSRC CVE count equals the raw CVRF document", ok: msrcRaw.Vulnerability.length === out.get_msrc_release.cvesInRelease, detail: `tool=${out.get_msrc_release.cvesInRelease} msrc=${msrcRaw.Vulnerability.length} (${out.get_msrc_release.release})` });
+
+const nvdRaw = (await (await fetch("https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2024-3400")).json()) as any;
+checks.push({ name: "NVD CVSS score equals the tool's", ok: nvdRaw.vulnerabilities[0].cve.metrics.cvssMetricV31[0].cvssData.baseScore === out.lookup_cve.nvd.cvss.score, detail: `tool=${out.lookup_cve.nvd.cvss.score} nvd=${nvdRaw.vulnerabilities[0].cve.metrics.cvssMetricV31[0].cvssData.baseScore}` });
 
 const passed = results.every((r) => r.ok) && checks.every((c) => c.ok) && unexpectedHits.length === 0 && mockLibs.length === 0 && dataFiles.length === 0;
 const stamp = new Date().toISOString();

@@ -4,7 +4,7 @@
     "agent": "Grid & Market Analyst",
     "agentId": "grid-market-analyst",
     "prompt": "Which NYISO zones have the highest prices right now, and is congestion the reason?",
-    "sentAt": "2026-11-09T03:41:59.630Z",
+    "sentAt": "2026-11-09T03:41:59.63Z",
     "answeredAt": "2026-11-09T03:42:06.745Z",
     "tools": [
       {
@@ -99,7 +99,7 @@
       {
         "label": "National Weather Service: Midland TX forecast page",
         "url": "https://forecast.weather.gov/MapClick.php?lat=31.9973&lon=-102.0779",
-        "capturedAt": "2026-11-09T03:42:38.160Z",
+        "capturedAt": "2026-11-09T03:42:38.16Z",
         "file": "03-field-weather-advisor-source-1.png"
       },
       {
@@ -163,6 +163,43 @@
         "url": "https://github.com/github/copilot-sdk/issues",
         "capturedAt": "2026-11-09T03:43:13.527Z",
         "file": "05-github-triage-source-1.png"
+      }
+    ]
+  },
+  {
+    "n": "06",
+    "agent": "Zero-Day Triage",
+    "agentId": "zero-day-triage",
+    "prompt": "I run Windows Server 2022, Exchange Server 2019 and SQL Server 2022. What do I patch first?",
+    "sentAt": "2026-11-09T05:28:53.469Z",
+    "answeredAt": "2026-11-09T05:29:03.619Z",
+    "tools": [
+      {
+        "name": "prioritize_patches",
+        "args": "{\n  \"software\": \"Windows Server 2022; Exchange Server 2019; SQL Server 2022\"\n}",
+        "result": "{\"source\":\"MSRC CVRF + CISA KEV + FIRST.org EPSS\",\"requested\":[\"Windows Server 2022\",\"Exchange Server 2019\",\"SQL Server 2022\"],\"msrcReleasesScanned\":[{\"id\":\"2026-Nov\",\"title\":\"November 2026 Early Security Updates\",\"cves\":93},{\"id\":\"2026-Oct\",\"title\":\"October 2026 Security Updates\",\"cves\":3491}],\"kevCatalogVersion\":\"2026.11.06\",\"cvesMatched\":1031,\"cvesScored\":200,\"tiers\":{\"P0\":1,\"P1\":0,\"P2\":199,\"P3\":0},\"unmatchedProducts\":[],\"ranked\":[{\"tier\":\"P0\",\"cve\":\"CVE-2026-96951\",\"product\":\"Windows Server 2022\",\"title\":\"Windows Shell Security Feature Bypass Vulnerability\",\"severity\":\"Important\",\"cvss\":8.8,\"epss\":0.09813,\"reasons\":[\"CISA KEV (added 2026-10-13, due 2026-10-16)\",\"Microsoft reports exploited in the wild\",\"EPSS 9.8% (percentile 96)\",\"CVSS 8.8\"],\"sources\":[\"MSRC 2026-Oct\"]},{\"tier\":\"P2\",\"cve\":\"CVE-2026-96940\",\"product\":\"Exchange Server 2019\",\"title\":\"Microsoft Exchange Server Elevation of Privilege Vulnerability\",\"severity\":\"Important\",\"cvss\":8.8,\"epss\":0.02749,\"reasons\":[\"EPSS 2.7% (percentile 86)\",\"CVSS 8.8\"],\"sources\":[\"MSRC 2026-Oct\"]},{\"tier\":\"P2\",\"cve\":\"CVE-2026-105016\",\"product\":\"Windows Server 2022\",\"title\":\"Microsoft QUIC Remote Code Execution Vulnerability\",\"severity\":\"Critical\",\"cvss\":9.8,\"epss\":0.01658,\"reasons\":[\"EPSS 1.7% (percentile 77)\",\"CVSS 9.8\"],\"sources\":[\"MSRC 2026-Oct\"]},{\"tier\":\"P2\",\"cve\":\"CVE-2026-65674\",\"product\":\"SQL Server 2022\",\"title\":\"Microsoft SQL Server Remote Code Execution Vulnerability\",\"severity\":\"Important\",\"cvss\":8.8,\"epss\":0.01619,\"reasons\":[\"EPSS 1.6% (percentile 76)\",\"CVSS 8.8\"],\"sources\":[\"MSRC 2026-Oct\"]},{\"tier\":\"P2\",\"cve\":\"CVE-2026-70035\",\"product\":\"Windows Server 2022\",\"title\":\".NET Framework Remote Code Execution Vulnerability\",\"severity\":\"Important\",\"cvss\":8.8,\"epss\":0.01435,\"reasons\":[\"EPSS 1.4% (percentile 73)\",\"CVSS 8.8\"],\"sources\":[\"MSRC 2026-Oct\"]},{\"tier\":\"P2\",\"cve\":\"CVE-2026-83520\",\"product\":\"Windows Server 2022\",\"title\":\".NET Remote Code Execution Vulnerability\",\"severity\":\"Important\",\"cvss\":8.8,\"epss\":0.01435,…",
+        "status": "ok"
+      }
+    ],
+    "answerExcerpt": "Patch first: CVE-2026-96951 on Windows Server 2022 (P0, actively exploited)\nTierCVEProductReasonP0CVE-2026-96951 (Windows Shell security feature bypass)Windows Server 2022In CISA KEV and Microsoft says exploited in the wild. CVSS 8.8, EPSS 9.8%.\nCISA's due date was 2026-10-16, so it is overdue by about 3 weeks. The KEV entry was added 2026-10-13. If this server isn't patched with the October 2026 update or later, treat it as urgent.\nNext (P2, no confirmed exploitation, highest risk first):\nCVEProductIssueCVSSEPSSCVE-2026-96940Exchange 2019Elevation of privilege8.82.7%CVE-2026-105016Windows Server 2022QUIC RCE (Critical)9.81.7%CVE-2026-65674SQL Server 2022RCE8.81.6%CVE-2026-70571Exchange 2019",
+    "sources": [
+      {
+        "label": "FIRST.org EPSS API for CVE-2026-96951, the top-ranked CVE in the app's answer",
+        "url": "https://api.first.org/data/v1/epss?cve=CVE-2026-96951",
+        "capturedAt": "2026-11-09T05:29:03.831Z",
+        "file": "06-zero-day-triage-source-1.png"
+      },
+      {
+        "label": "CISA Known Exploited Vulnerabilities catalog (live site, newest first)",
+        "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+        "capturedAt": "2026-11-09T05:29:04.027Z",
+        "file": "06-zero-day-triage-source-2.png"
+      },
+      {
+        "label": "Microsoft Security Update Guide page for CVE-2026-96951 (CVSS, impact and release date)",
+        "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-96951",
+        "capturedAt": "2026-11-09T05:29:08.446Z",
+        "file": "06-zero-day-triage-source-3.png"
       }
     ]
   }

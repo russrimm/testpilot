@@ -316,7 +316,7 @@ export function Monitor() {
           </>
         )}
       </section>
-      <p className="muted foot">Monitoring covers turns that go through this app (both runtimes) and the five data sources. Activity in Copilot Studio's own test panel or other channels is not visible here. Prompts and answers are not stored.</p>
+      <p className="muted foot">Monitoring covers turns that go through this app (both runtimes) and the data sources. Activity in Copilot Studio's own test panel or other channels is not visible here. Prompts and answers are not stored.</p>
     </div>
   );
 }

@@ -17,6 +17,7 @@ The raw tool results and answers are saved in [`proof/evidence.json`](proof/evid
 | [Field Operations Weather Advisor](#3-field-operations-weather-advisor-nws) | Showers chance 33–37 % from 21:00–02:00, 17 % at 06:00–08:00, humidity 96–100 %, winds 0–5 mph, high 64 °F | NWS hourly table and forecast page for Midland: same numbers | exact |
 | [Renewable Output Forecaster](#4-renewable-output-forecaster-open-meteo) | Window starts 2026-11-08 20:00 MST, peak **667 W/m²** at 13:00 on Nov 9, peak capacity factor **0.534** | Open-Meteo API response for the same window: `shortwave_radiation` peaks at 667; 667/1000 × 0.80 = 0.534 | exact |
 | [GitHub Issue Triage](#5-github-issue-triage-github) | Issues **#2911, #2907, #2906 …** newest first; **#2897**, **#2896** flagged as top urgency | github.com issues page lists the same issue numbers and titles, newest first | exact |
+| [Zero-Day Triage](#6-zero-day-triage-microsoft-msrc-cisa-kev-firstorg-epss) | P0 **CVE-2026-96951** (Windows Server 2022): CVSS 8.8, EPSS **9.8%**, in CISA KEV; 1,031 CVEs matched across 2 MSRC releases | FIRST.org EPSS API: 0.09813; Microsoft Update Guide: CVSS 8.8, released Oct 13; CISA KEV page: 1,769 entries, same newest items | exact |
 
 ## How to read the screenshots
 
@@ -126,9 +127,43 @@ real issues such as #2897 and #2896 and links each by number.
 
 ![GitHub issues page](proof/05-github-triage-source-1.png)
 
+## 6. Zero-Day Triage (Microsoft MSRC, CISA KEV, FIRST.org EPSS)
+
+Prompt: *"I run Windows Server 2022, Exchange Server 2019 and SQL Server 2022. What do I patch first?"* (captured 2026-11-09 05:28 UTC)
+
+**App.** One `prioritize_patches` call scans the two newest Microsoft security releases (2026-Nov early release, 93 CVEs;
+2026-Oct, 3,491 CVEs) and CISA KEV catalog version 2026.11.06, matches 1,031 CVEs to the three products, scores the 200 most
+relevant with EPSS and returns tiers **P0 = 1, P2 = 199**. The single P0 is **CVE-2026-96951** (Windows Shell Security
+Feature Bypass) on Windows Server 2022: CVSS 8.8, EPSS 9.8%, in the CISA KEV catalog (added 2026-10-13, due 2026-10-16) and
+flagged "Exploited" by Microsoft. The answer leads with it, notes the CISA deadline has passed, then lists the top P2 items
+per product.
+
+![Zero-Day Triage app, tool calls](proof/06-zero-day-triage-app-1-tool-calls.png)
+![Zero-Day Triage app, answer](proof/06-zero-day-triage-app-2-answer.png)
+
+**Source 1: FIRST.org EPSS API** for CVE-2026-96951 returns `epss: 0.098130000` (9.8%), percentile 0.9558 (96th), the same
+numbers the app reported.
+
+![FIRST.org EPSS API response](proof/06-zero-day-triage-source-1.png)
+
+**Source 2: the CISA Known Exploited Vulnerabilities catalog**, newest first (1,769 entries, the same count the tool
+reported): CVE-2026-19868 (SonicWall, added 2026-11-06), CVE-2024-27834 (Apple, 2026-11-04) and the rest of the first page.
+
+![CISA KEV catalog page](proof/06-zero-day-triage-source-2.png)
+
+**Source 3: Microsoft's Security Update Guide page for CVE-2026-96951**: released Oct 13, 2026, impact Security Feature
+Bypass, max severity Important, CVSS:3.1 8.8, matching the app.
+
+![Microsoft Security Update Guide](proof/06-zero-day-triage-source-3.png)
+
 ---
 
 ## What the proof process caught
+
+Two further bugs in the Zero-Day Triage tool were caught by running it against the real feeds before this capture: the
+first version scored only the first 150 matches before ranking, which dropped the exploited CVE entirely (P0 = 0), and it
+labeled CISA-only entries as "Microsoft reports exploited". Both were fixed (rank, then cap at 200; separate flags) and
+the live result above shows P0 = 1 with accurate reasons.
 
 While reviewing the first capture, the grid agent's "latest" price interval was **11/09/2026 00:00**, ahead of the
 22:35 wall clock. Inspecting the raw file showed NYISO appends **forward-looking 15-minute advisory intervals** after
@@ -144,11 +179,11 @@ contains the advisory rows after it).
 
 ![No-mock-data audit](proof/90-no-mock-audit.png)
 
-- **Static scan:** 19 source files in `server/` and `web/src/` contain 0 mock/fake/placeholder/stub/fixture/`Math.random`
+- **Static scan:** 23 source files in `server/` and `web/src/` contain 0 mock/fake/placeholder/stub/fixture/`Math.random`
   markers (the two expected mentions are the UI banner saying nothing is simulated and the chat box's HTML
   `placeholder` attribute). No mock-data libraries are dependencies (faker, msw, nock, json-server, miragejs and others
   were checked) and there are no bundled data files under `server/`.
-- **Runtime:** every one of the 11 tools was called with real arguments while all outbound HTTP was logged (the numbers
+- **Runtime:** every one of the 16 tools was called with real arguments while all outbound HTTP was logged (the numbers
   below are from the latest run, so they change with each `npm run audit`; see
   [`proof/no-mock-audit.md`](proof/no-mock-audit.md) and the screenshot above). Responses carry real payload sizes (for example the NYISO
   price file is about 230 KB). Each tool contacted a public host and returned data. In the latest run one request returned
@@ -158,9 +193,11 @@ contains the advisory rows after it).
 - **Independent agreement:** at the original capture the USGS count equaled the tool's total (158 = 158), the NYISO
   interval was 2 minutes old and not in the future, the N.Y.C. price equaled the raw CSV row ($32.15), GitHub's newest open
   issue equaled the tool's (#2911) and the NWS location matched (Midland). The latest run repeats these checks with
-  current values (for example USGS 157 = 157).
-- The agents can only reach six public hosts, all in `server/sources/`: `api.open-meteo.com`,
-  `geocoding-api.open-meteo.com`, `mis.nyiso.com`, `api.weather.gov`, `earthquake.usgs.gov` and `api.github.com`.
+  current values (for example USGS 157 = 157). The security tools add four more: the CISA KEV catalog total and version, an
+  EPSS score, the MSRC release's CVE count (93 = 93) and an NVD CVSS score each equal what the source itself returns.
+- The agents can only reach ten public hosts, all in `server/sources/`: `api.open-meteo.com`,
+  `geocoding-api.open-meteo.com`, `mis.nyiso.com`, `api.weather.gov`, `earthquake.usgs.gov`, `api.github.com`,
+  `api.msrc.microsoft.com`, `www.cisa.gov`, `api.first.org` and `services.nvd.nist.gov`.
 - The session permission handler rejects shell, file and arbitrary URL access, so an agent cannot read data from anywhere else.
 
 ## Scope and limits
@@ -169,7 +206,10 @@ contains the advisory rows after it).
   rather than these tools, and are **not** covered by these screenshots. They are also measurably less accurate: asked the
   same Permian question on 2026-11-08, the published Studio agent answered 38 events (and a different "largest event"),
   while USGS's own count for the identical query is 158. Studio agents cannot run an API query, so treat their numbers as
-  unverified until they are given the same typed tools (for example through an MCP server).
+  unverified until they are given the same typed tools (for example through an MCP server). The Zero-Day Triage Studio agent
+  did answer "newest three CISA KEV additions" exactly (CVE-2026-19868, CVE-2024-27834, CVE-2026-119977, matching the
+  catalog) because that is a direct lookup on a page Studio can search; computing a ranked patch list across three feeds
+  needs the typed `prioritize_patches` tool.
 - Matching an independent source at the same moment shows the data is live and correct at capture time; it is not a
   guarantee about the upstream providers' own accuracy.
 - Weather, markets and earthquakes change continuously, so re-running will show different numbers that will again match

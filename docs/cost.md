@@ -68,6 +68,12 @@ The default model resolved to **Claude Sonnet 5.5**.
 | **All five, one pass each** | | **15.6 credits** | **$0.156** | **11.1 credits ($0.111)** |
 | **Mean per turn** | | **3.12 credits** | **$0.031** | **2.23 credits ($0.022), 29% lower** |
 
+**Zero-Day Triage (added later, not in the table above):** 4 monitored turns on the default model cost **2.77 to 3.45
+credits, mean 2.99 ($0.030)**, about 16.5K input tokens and 0.8 to 1.0K output tokens each, in 8 to 13 seconds. It is a
+single dense `prioritize_patches` call plus the answer, so it lands near the all-agent mean. These figures come from the
+app's own telemetry (`data/telemetry.jsonl`), not from `npm run cost`. Its data feeds (MSRC, CISA, FIRST.org, NVD) are
+free; the only extra cost is the first call of each hour, which downloads about 30 MB from MSRC and is then cached.
+
 ### How the number is built (verified)
 
 Each model call is billed as

@@ -98,7 +98,7 @@ export function App() {
       {signInError && <div className="banner bad">⚠ {signInError}</div>}
       {view === "monitor" ? <Monitor /> : (
       <>
-      <div className="banner">Live data: agents query NYISO, NOAA/NWS, USGS, Open-Meteo and GitHub in real time. Nothing is simulated; analysis is informational, not operational or financial advice.</div>
+      <div className="banner">Live data: agents query NYISO, NOAA/NWS, USGS, Open-Meteo, GitHub, Microsoft MSRC, CISA and FIRST.org in real time. Nothing is simulated; analysis is informational, not operational or financial advice.</div>
       <main>
         <section className="gallery">
           <nav>

@@ -31,6 +31,9 @@ with free calls. Open it from the **Monitoring** tab (or `http://127.0.0.1:3001/
 | USGS Earthquakes | `GET /fdsnws/event/1/version` | |
 | NYISO | `HEAD` of today's price file (yesterday's just after midnight New York time) | **Data freshness** from `Last-Modified` |
 | Open-Meteo | A one-hour forecast for a fixed point | |
+| Microsoft MSRC | `GET /cvrf/v3.0/updates` (release list) | |
+| CISA KEV catalog | `HEAD` of the catalog JSON | |
+| FIRST.org EPSS | EPSS score for one CVE | |
 
 Status: **up** (last probe succeeded in under 5 s), **degraded** (last probe failed or was slow), **down** (the last two
 or more probes failed). Status is always shown with an icon and a word, not only a color.
@@ -114,7 +117,7 @@ hosted service (Azure Monitor, Application Insights, Grafana Cloud) is optional 
 ```bash
 npm test               # 15 unit tests: aggregation, percentiles, every alert threshold, persistence, Prometheus format
 npm start              # then, in another terminal:
-npm run smoke          # chats with all 5 agents and checks the monitoring pipeline end to end
+npm run smoke          # chats with all 6 agents and checks the monitoring pipeline end to end
 npm run monitor:shot   # re-captures the screenshots above from live activity
 ```
 

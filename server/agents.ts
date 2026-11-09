@@ -4,6 +4,7 @@ import { latestPricesTool, priceHistoryTool, zonalLoadTool } from "./sources/nyi
 import { activeAlertsTool, hourlyForecastTool } from "./sources/nws.js";
 import { earthquakesTool } from "./sources/usgs.js";
 import { getIssueTool, listIssuesTool, searchIssuesTool } from "./sources/github.js";
+import { cveLookupTool, epssTool, kevTool, msrcReleaseTool, prioritizePatchesTool } from "./sources/security.js";
 
 /** Parent prompt layer shared by every agent in this app; composed after each agent's own prompt. */
 export const LIVE_DATA_RULES =
@@ -97,6 +98,23 @@ export const githubTriage: AgentDefinition = {
   studioSources: ["https://github.com", "https://docs.github.com/en/rest/issues"],
 };
 
-export const agents: AgentDefinition[] = [githubTriage, fieldWeatherAdvisor, seismicityMonitor, gridMarketAnalyst, renewableForecaster];
+export const zeroDayTriage: AgentDefinition = {
+  id: "zero-day-triage",
+  vertical: "cross-industry",
+  name: "Zero-Day Triage",
+  icon: "🛡️",
+  tagline: "Which vulnerabilities to patch first, from live exploit data",
+  description: "Cross-references Microsoft's monthly security release, the CISA Known Exploited Vulnerabilities catalog and FIRST.org EPSS exploit probabilities to turn a software list into a risk-ranked patch plan (P0-P3).",
+  prompt: `You are a vulnerability triage analyst for security and IT operations teams. When the user lists their software, call prioritize_patches first, then use lookup_cve for any CVE you need to explain. Use get_msrc_release for what Microsoft shipped, get_cisa_kev for confirmed exploitation, and get_epss for exploit probability. Lead with P0 items (actively exploited), give a one-line reason for each, and state remediation deadlines from CISA where they exist. Say plainly when a product matched nothing, and remind the reader to confirm exact build applicability in the Microsoft Update Guide before patching. This is prioritization guidance, not a guarantee of safety.`,
+  samplePrompts: [
+    "I run Windows Server 2022, Exchange Server 2019 and SQL Server 2022. What do I patch first?",
+    "Which vulnerabilities did CISA add to the Known Exploited catalog in the last 7 days, and do any affect Microsoft products?",
+    "Is anything in the latest Microsoft security release being exploited in the wild?",
+  ],
+  tools: [prioritizePatchesTool, msrcReleaseTool, kevTool, epssTool, cveLookupTool],
+  studioSources: ["https://msrc.microsoft.com/update-guide", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "https://www.first.org/epss", "https://nvd.nist.gov/vuln"],
+};
+
+export const agents: AgentDefinition[] = [githubTriage, fieldWeatherAdvisor, seismicityMonitor, gridMarketAnalyst, renewableForecaster, zeroDayTriage];
 
 export const getAgent = (id: string) => agents.find((a) => a.id === id);

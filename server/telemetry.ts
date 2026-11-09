@@ -132,6 +132,16 @@ const PROBES: ProbeDef[] = [
     agentIds: ["renewable-forecaster", "field-weather-advisor", "seismicity-monitor"],
     url: () => "https://api.open-meteo.com/v1/forecast?latitude=0&longitude=0&hourly=temperature_2m&forecast_days=1",
   },
+  {
+    id: "msrc",
+    label: "Microsoft MSRC",
+    host: "api.msrc.microsoft.com",
+    agentIds: ["zero-day-triage"],
+    url: () => "https://api.msrc.microsoft.com/cvrf/v3.0/updates",
+    headers: { Accept: "application/json" },
+  },
+  { id: "kev", label: "CISA KEV catalog", host: "www.cisa.gov", agentIds: ["zero-day-triage"], url: () => "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", method: "HEAD" },
+  { id: "epss", label: "FIRST.org EPSS", host: "api.first.org", agentIds: ["zero-day-triage"], url: () => "https://api.first.org/data/v1/epss?cve=CVE-2024-3400" },
 ];
 
 export class Telemetry {

@@ -10,11 +10,12 @@ const cases = [
   { agentId: "seismicity-monitor", message: "Summarize the last 30 days of M2+ earthquakes in the Permian Basin.", expectTool: "get_recent_earthquakes" },
   { agentId: "grid-market-analyst", message: "Which NYISO zones have the highest prices right now, and is congestion the reason?", expectTool: "get_latest_prices" },
   { agentId: "renewable-forecaster", message: "Forecast solar output for Phoenix, AZ over the next 48 hours.", expectTool: "get_renewable_forecast" },
+  { agentId: "zero-day-triage", message: "I run Windows Server 2022 and Exchange Server 2019. What should I patch first?", expectTool: "prioritize_patches" },
 ];
 
 const agents = (await (await fetch(`${base}/api/agents`)).json()) as { id: string }[];
 console.log(`agents: ${agents.length}`);
-if (agents.length !== 5) throw new Error("expected exactly 5 agents");
+if (agents.length !== cases.length) throw new Error(`expected ${cases.length} agents, got ${agents.length}`);
 
 let failed = false;
 const metricsBefore = ((await (await fetch(`${base}/api/metrics?window=15m`)).json()) as any).totals;
@@ -46,7 +47,7 @@ const checks: [string, boolean, string][] = [
   ["tool calls captured", m.totals.toolCalls > before.toolCalls, `${m.totals.toolCalls - before.toolCalls} tool calls`],
   ["every agent has turns", m.agents.every((a: any) => a.turns > 0), m.agents.map((a: any) => `${a.agentId}=${a.turns}`).join(" ")],
   ["upstream calls recorded", m.totals.upstreamCalls > before.upstreamCalls, `${m.totals.upstreamCalls - before.upstreamCalls} calls`],
-  ["all 5 sources probed and up", m.upstream.length === 5 && m.upstream.every((u: any) => u.status === "up"), m.upstream.map((u: any) => `${u.id}:${u.status}`).join(" ")],
+  ["all sources probed and up", m.upstream.length === 8 && m.upstream.every((u: any) => u.status === "up"), m.upstream.map((u: any) => `${u.id}:${u.status}`).join(" ")],
   ["Copilot SDK probed", m.copilot?.ok === true, m.copilot?.detail ?? "not probed yet"],
 ];
 const prom = await (await fetch(`${base}/metrics`)).text();

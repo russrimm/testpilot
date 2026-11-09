@@ -1,6 +1,6 @@
 # Bropilot — live-data agents on the Copilot SDK and Copilot Studio
 
-A web app with 5 functional agents that work on **real, live data** (no mock data, no API keys). Each is a
+A web app with 6 functional agents that work on **real, live data** (no mock data, no API keys). Each is a
 `@github/copilot-sdk` session with its own system prompt and typed tools that call public APIs, and each is also
 published as a Microsoft Copilot Studio agent. Streaming chat plus a **tool-call trace** show exactly what each agent
 fetched.
@@ -8,6 +8,7 @@ fetched.
 | Vertical | Agent | Live data source |
 |---|---|---|
 | Cross-industry | GitHub Issue Triage | GitHub REST/Search API (any public repo) |
+| Cross-industry | Zero-Day Triage | Microsoft Security Response Center CVRF, CISA Known Exploited Vulnerabilities, FIRST.org EPSS, NVD: a risk-ranked patch list (P0-P3) for the software you run |
 | Oil & Gas | Field Operations Weather Advisor | NOAA National Weather Service alerts + hourly forecast, Open-Meteo geocoding |
 | Oil & Gas | Induced Seismicity Monitor | USGS Earthquake Catalog (Permian, Oklahoma, Eagle Ford, Bakken, or any point) |
 | Energy | Grid & Market Analyst | NYISO real-time zonal prices (LBMP, congestion, losses) and load |
@@ -21,7 +22,7 @@ original prompt → tools → deployment → user prompt) and both of its deploy
 from the code by `npm run docs`, so rerun it after changing a prompt or redeploying.
 
 **Proof the data is live:** [docs/proof.md](docs/proof.md) has screenshots of each agent's tool calls and answer next to the
-original public source (NYISO, USGS, NWS, Open-Meteo, GitHub) captured at the same moment. Regenerate with `npm run proof`
+original public source (NYISO, USGS, NWS, Open-Meteo, GitHub, MSRC, CISA, FIRST.org) captured at the same moment. Regenerate with `npm run proof`
 (server running; uses Microsoft Edge).
 
 **Cost:** [docs/cost.md](docs/cost.md) documents measured and published costs for each scenario (Copilot SDK AI credits,
@@ -45,7 +46,7 @@ npm start          # http://127.0.0.1:3001
 
 Development with hot reload (UI on http://localhost:5173, API on 3001): `npm run dev`
 
-Checks: `npm run lint`, `npm run typecheck`, `npm run smoke` (server running; chats with all 5 agents and fails if a live
+Checks: `npm run lint`, `npm run typecheck`, `npm run smoke` (server running; chats with all 6 agents and fails if a live
 tool wasn't called or returned an error), and `npm run audit` (static mock-data scan plus every tool's real HTTP
 requests and independent agreement checks, see [docs/proof.md](docs/proof.md)).
 
@@ -70,7 +71,7 @@ React UI (web/) --SSE--> Fastify (server/index.ts) --> ConversationManager (serv
 
 ## Copilot Studio agents
 
-The same 5 agents are published as real Copilot Studio custom agents (solution prefix `new`, names
+The same 6 agents are published as real Copilot Studio custom agents (solution prefix `new`, names
 `Bropilot <Agent Name>`). `scripts/studio.ts` generates a workspace per agent in `copilot-studio/<agent>/`, then packs it,
 imports the solution and publishes it.
 
@@ -78,7 +79,7 @@ Prerequisites: Power Platform CLI (`pac`) with an active auth profile (`pac auth
 
 ```bash
 npm run studio:generate                                      # write workspaces only
-npm run studio:deploy                                        # pack + import + publish all 5 (~1.5 min each)
+npm run studio:deploy                                        # pack + import + publish all 6 (~1.5 min each)
 npx tsx scripts/studio.ts --deploy --only github-triage      # one agent
 npm run studio:delete                                        # remove the agents and their solutions
 ```

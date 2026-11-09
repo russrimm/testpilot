@@ -29,6 +29,8 @@ interface Source {
   zoom?: number;
   /** Page mode: text of a tab/button to click once loaded. */
   click?: string;
+  /** Page mode: scroll so the first element containing this text is at the top of the capture. */
+  scrollTo?: string;
   settleMs?: number;
 }
 
@@ -83,6 +85,17 @@ const cases: Case[] = [
   {
     agentId: "github-triage",
     sources: () => [{ label: "github.com/github/copilot-sdk issues (live site, newest first)", url: "https://github.com/github/copilot-sdk/issues", mode: "page", settleMs: 2000 }],
+  },
+  {
+    agentId: "zero-day-triage",
+    sources: ({ tools }) => {
+      const cve = tools.find((t) => t.name === "prioritize_patches")?.result.match(/"cve":\s*"(CVE-[^"]+)"/)?.[1] ?? "CVE-2024-3400";
+      return [
+        { label: `FIRST.org EPSS API for ${cve}, the top-ranked CVE in the app's answer`, url: `https://api.first.org/data/v1/epss?cve=${cve}`, mode: "raw" },
+        { label: "CISA Known Exploited Vulnerabilities catalog (live site, newest first)", url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", mode: "page", settleMs: 3000, scrollTo: "Showing 1 to" },
+        { label: `Microsoft Security Update Guide page for ${cve} (CVSS, impact and release date)`, url: `https://msrc.microsoft.com/update-guide/vulnerability/${cve}`, mode: "page", settleMs: 9000 },
+      ];
+    },
   },
 ];
 
@@ -156,6 +169,7 @@ for (const [i, c] of cases.entries()) {
       if (s.click) await sp.getByText(s.click, { exact: true }).first().click({ timeout: 10_000 }).catch(() => console.log(`  warn: could not click '${s.click}'`));
       if (s.settleMs) await sp.waitForTimeout(s.settleMs);
       if (s.zoom) await sp.evaluate((z) => ((document.body.style as CSSStyleDeclaration & { zoom: string }).zoom = String(z)), s.zoom);
+  if (s.scrollTo) await sp.getByText(s.scrollTo).first().evaluate((el) => el.scrollIntoView({ block: "start" })).catch(() => console.log(`  warn: could not scroll to '${s.scrollTo}'`));
     }
     await banner(sp, `SOURCE: ${s.label} | ${s.url.length > 130 ? s.url.slice(0, 127) + "..." : s.url} | captured ${capturedAt}`);
     const file = `${n}-${agent.id}-source-${j + 1}.png`;
