@@ -15,7 +15,7 @@ const root = join(import.meta.dirname, "..", "copilot-studio");
 
 const args = process.argv.slice(2);
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",") : null;
-const selected = agents.filter((a) => !only || only.includes(a.id));
+const selected = agents.filter((a) => a.studio !== false && (!only || only.includes(a.id)));
 
 const pac = (...a: string[]) => execFileSync("pac", a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 

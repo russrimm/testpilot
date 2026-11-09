@@ -26,7 +26,7 @@ interface Run { agent: string; model: string; run: number; apiCalls: number; inp
 const runs: Run[] = [];
 
 for (const model of models) {
-  for (const agent of agents) {
+  for (const agent of agents.filter((a) => !a.orchestrator)) {
     for (let i = 1; i <= repeat; i++) {
       const session = await client.createSession({
         model: model === "default" ? undefined : model,
@@ -60,7 +60,7 @@ for (const model of models) {
   }
 }
 
-writeFileSync(join(OUT, "measured-usage.json"), JSON.stringify({ measuredAt: new Date().toISOString(), creditUsd: 0.01, prompts: Object.fromEntries(agents.map((a) => [a.id, a.samplePrompts[0]])), models: catalog, runs }, null, 2));
+writeFileSync(join(OUT, "measured-usage.json"), JSON.stringify({ measuredAt: new Date().toISOString(), creditUsd: 0.01, prompts: Object.fromEntries(agents.filter((a) => !a.orchestrator).map((a) => [a.id, a.samplePrompts[0]])), models: catalog, runs }, null, 2));
 await client.stop();
 console.log("wrote docs/cost/measured-usage.json");
 process.exit(0);

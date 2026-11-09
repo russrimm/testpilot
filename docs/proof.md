@@ -18,6 +18,7 @@ The raw tool results and answers are saved in [`proof/evidence.json`](proof/evid
 | [Renewable Output Forecaster](#4-renewable-output-forecaster-open-meteo) | Window starts 2026-11-08 20:00 MST, peak **667 W/m²** at 13:00 on Nov 9, peak capacity factor **0.534** | Open-Meteo API response for the same window: `shortwave_radiation` peaks at 667; 667/1000 × 0.80 = 0.534 | exact |
 | [GitHub Issue Triage](#5-github-issue-triage-github) | Issues **#2911, #2907, #2906 …** newest first; **#2897**, **#2896** flagged as top urgency | github.com issues page lists the same issue numbers and titles, newest first | exact |
 | [Zero-Day Triage](#6-zero-day-triage-microsoft-msrc-cisa-kev-firstorg-epss) | P0 **CVE-2026-96951** (Windows Server 2022): CVSS 8.8, EPSS **9.8%**, in CISA KEV; 1,031 CVEs matched across 2 MSRC releases | FIRST.org EPSS API: 0.09813; Microsoft Update Guide: CVSS 8.8, released Oct 13; CISA KEV page: 1,769 entries, same newest items | exact |
+| [Mission Control](#7-mission-control-multi-agent-orchestrator) | Brief built from 3 delegated specialists: 3 seismic events (M2.3 to 2.5) in 7 days, wind 0 to 5 mph, 53 to 69 °F; credits 3.37 / 3.94 / 4.65 | USGS count for the same circle and window: **3**; NWS hourly table: same wind and temperatures; Monitoring tab: same per-specialist credits | exact |
 
 ## How to read the screenshots
 
@@ -156,11 +157,43 @@ Bypass, max severity Important, CVSS:3.1 8.8, matching the app.
 
 ![Microsoft Security Update Guide](proof/06-zero-day-triage-source-3.png)
 
+## 7. Mission Control (multi-agent orchestrator)
+
+Prompt: *"I'm deciding whether to run crews and a lift at a solar site near Midland, TX over the next 48 hours. Give me a
+go/no-go brief covering weather, solar output and recent seismic activity."* (captured 2026-11-09 05:52 UTC)
+
+**App.** Mission Control has no data tools. It makes three `consult_agent` calls in the same step, one each to
+`field-weather-advisor`, `renewable-forecaster` and `seismicity-monitor`. Each starts that specialist as its own Copilot SDK
+session with its own prompt and live-data tools, and returns an answer. Mission Control merges them into one brief
+(verdict first, a section per domain, cross-domain risks) and ends with a "Consulted" table of tools and AI credits.
+Expanding a `consult_agent` row in the trace shows the question it sent and the specialist's full JSON answer.
+
+![Mission Control app, delegation trace](proof/07-mission-control-app-1-tool-calls.png)
+![Mission Control app, brief](proof/07-mission-control-app-2-answer.png)
+
+**Source 1: USGS event count** for 100 km around Midland, M2+, last 7 days, returns **3**. The brief says "Past 7 days: 3
+events, M2.3 to 2.5, the closest about 11 km south of Midland on 11/3".
+
+![USGS count](proof/07-mission-control-source-1.png)
+
+**Source 2: the National Weather Service hourly table** for Midland carries the same wind (0 to 5 mph), temperature
+(53 to 69 °F) and 92 to 100% overnight humidity that the brief reports.
+
+![NWS hourly table](proof/07-mission-control-source-2.png)
+
+**Cost is attributable.** The three specialists' credits in the brief's table (3.37, 3.94, 4.65) equal what the
+**Monitoring** tab records for the three delegated turns, each tagged "via Mission Control".
+
 ---
 
 ## What the proof process caught
 
-Two further bugs in the Zero-Day Triage tool were caught by running it against the real feeds before this capture: the
+Mission Control's first live run failed immediately: the Copilot runtime already has a built-in tool named `list_agents`
+and rejected a custom tool with the same name. It was renamed `list_specialists`. A second bug showed up in the first
+successful brief: its "Consulted" table reported 0 credits because delegated sessions were not wired to the usage
+recorder. After the fix the table matches monitoring exactly.
+
+Two further bugs in the Zero-Day Triage tool were caught by running it against the real feeds before its capture: the
 first version scored only the first 150 matches before ranking, which dropped the exploited CVE entirely (P0 = 0), and it
 labeled CISA-only entries as "Microsoft reports exploited". Both were fixed (rank, then cap at 200; separate flags) and
 the live result above shows P0 = 1 with accurate reasons.

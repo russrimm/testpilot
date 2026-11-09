@@ -159,6 +159,17 @@ const tests: [string, () => void][] = [
     assert.match(text, /bropilot_tool_calls_total\{tool="get_recent_earthquakes",status="ok"\} 1/);
     for (const line of text.trim().split("\n")) assert.ok(line.startsWith("#") || /^[a-z0-9_]+(\{[^}]*\})? -?[\d.]+$/.test(line), `bad line: ${line}`);
   }],
+  ["delegated turns are tagged and totaled", () => {
+    const { t } = fresh();
+    t.recordTurn(turn({ agentId: "mission-control", aiCredits: 1 }));
+    t.recordTurn(turn({ agentId: "seismicity-monitor", aiCredits: 2, delegatedBy: "mission-control" }));
+    t.recordTurn(turn({ agentId: "field-weather-advisor", aiCredits: 3, delegatedBy: "mission-control" }));
+    const m = t.metrics(HOUR);
+    assert.equal(m.totals.delegatedTurns, 2);
+    assert.equal(m.totals.delegatedCredits, 5);
+    assert.equal(m.totals.aiCredits, 6);
+    assert.equal(m.recent.filter((r) => r.delegatedBy === "mission-control").length, 2);
+  }],
   ["MCP calls are aggregated per tool, persisted and exported", async () => {
     const { dir, t } = fresh();
     hooks.mcp!({ tool: "get_cisa_kev", ms: 100, ok: true, transport: "http" });

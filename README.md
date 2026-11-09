@@ -1,7 +1,7 @@
 # Bropilot — live-data agents on the Copilot SDK and Copilot Studio
 
-A web app with 6 functional agents that work on **real, live data** (no mock data, no API keys). Each is a
-`@github/copilot-sdk` session with its own system prompt and typed tools that call public APIs, and each is also
+A web app with 6 live-data specialist agents plus a **Mission Control** orchestrator that work on **real, live data** (no mock data, no API keys). Each is a
+`@github/copilot-sdk` session with its own system prompt and typed tools that call public APIs, and each specialist is also
 published as a Microsoft Copilot Studio agent. Streaming chat plus a **tool-call trace** show exactly what each agent
 fetched.
 
@@ -13,6 +13,7 @@ fetched.
 | Oil & Gas | Induced Seismicity Monitor | USGS Earthquake Catalog (Permian, Oklahoma, Eagle Ford, Bakken, or any point) |
 | Energy | Grid & Market Analyst | NYISO real-time zonal prices (LBMP, congestion, losses) and load |
 | Energy | Renewable Output Forecaster | Open-Meteo irradiance and 100 m wind, converted to indicative solar/wind capacity factors |
+| Cross-industry | **Mission Control** (orchestrator) | No data tools of its own: delegates to the six specialists above (each its own session, in parallel) and merges their live answers into one brief with a per-specialist cost table. Copilot SDK only |
 
 Agents cite sources and data timestamps, and report tool errors instead of guessing. Outputs are informational, not
 operational or financial advice; the weather and seismicity thresholds are general screening rules, not site procedures.
@@ -50,7 +51,7 @@ npm start          # http://127.0.0.1:3001
 
 Development with hot reload (UI on http://localhost:5173, API on 3001): `npm run dev`
 
-Checks: `npm run lint`, `npm run typecheck`, `npm run smoke` (server running; chats with all 6 agents and fails if a live
+Checks: `npm run lint`, `npm run typecheck`, `npm run smoke` (server running; chats with all 7 agents and fails if a live
 tool wasn't called or returned an error), and `npm run audit` (static mock-data scan plus every tool's real HTTP
 requests and independent agreement checks, see [docs/proof.md](docs/proof.md)).
 
@@ -75,7 +76,7 @@ React UI (web/) --SSE--> Fastify (server/index.ts) --> ConversationManager (serv
 
 ## Copilot Studio agents
 
-The same 6 agents are published as real Copilot Studio custom agents (solution prefix `new`, names
+The same 6 specialist agents are published as real Copilot Studio custom agents (solution prefix `new`, names
 `Bropilot <Agent Name>`). `scripts/studio.ts` generates a workspace per agent in `copilot-studio/<agent>/`, then packs it,
 imports the solution and publishes it.
 
@@ -115,10 +116,16 @@ One-time setup (values live in the gitignored `.env`, see `.env.example`):
 The Azure CLI's own token is not accepted by these agents (HTTP 403), which is why the app registration is required.
 Studio replies arrive as whole messages (no tool-call trace), unlike the SDK runtime.
 
-## Microsoft Agent Framework (next step)
+## Multi-agent orchestration and Microsoft Agent Framework
 
-This app uses the Copilot SDK only. Microsoft Agent Framework supports Python and .NET (not TypeScript), so it
-isn't part of this TypeScript app. A natural follow-on is a small Python/.NET service that hosts a multi-agent
-workflow (for example Field Weather + Seismicity handoffs for an HSE briefing) called from this server as another backend.
+**Mission Control** is a working multi-agent orchestrator built on the Copilot SDK (`server/orchestrator.ts`): its
+`consult_agent` tool starts a specialist as its own SDK session (own prompt and tools, max 3 at once, 2 minute limit, no
+nested delegation) and returns the answer, tools used and AI credits. Delegated turns are tagged in monitoring. See
+[docs/agents.md](docs/agents.md#7--mission-control-orchestrator) for the hierarchy and [docs/cost.md](docs/cost.md) for what a
+brief costs (about 10 to 16 credits, $0.10 to $0.16, for two or three specialists).
+
+Microsoft Agent Framework supports Python and .NET (not TypeScript), so it isn't part of this TypeScript app. The pattern
+maps directly: `consult_agent` is an agent-as-tool call, and a Python/.NET service could host the same specialists behind
+the [MCP server](docs/mcp.md) as another backend.
 
 The Copilot SDK is in technical preview and package names may change during the Microsoft transition.

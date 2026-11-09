@@ -202,5 +202,48 @@
         "file": "06-zero-day-triage-source-3.png"
       }
     ]
+  },
+  {
+    "n": "07",
+    "agent": "Mission Control",
+    "agentId": "mission-control",
+    "prompt": "I'm deciding whether to run crews and a lift at a solar site near Midland, TX over the next 48 hours. Give me a go/no-go brief covering weather, solar output and recent seismic activity.",
+    "sentAt": "2026-11-09T05:51:26.927Z",
+    "answeredAt": "2026-11-09T05:52:03.271Z",
+    "tools": [
+      {
+        "name": "consult_agent",
+        "args": "{\n  \"agent_id\": \"field-weather-advisor\",\n  \"question\": \"Midland, TX (approx 31.997N, -102.078W). Field-ops go/no-go for crews and a crane/lift over the next 48 hours starting 2026-11-08 23:51 CST (Central time). Give hourly/period wind speed and gusts (mph and m/s), precipitation, lightning, temperature, visibility, and any NWS alerts, with source and data timestamps. Flag windows exceeding typical lift limits (~20-25 mph sustained gusts).\"\n}",
+        "result": "{\"agent\":\"Field Operations Weather Advisor\",\"answer\":\"## Midland, TX: 48-hour screening (31.997N, -102.078W)\\n**Source:** NOAA NWS (api.weather.gov). Hourly forecast updated 2026-11-08 22:26 CST (04:26 UTC). Alerts checked 2026-11-08 23:51 CST (05:51 UTC). Forecast covers 23:00 CST on 11/8 to 22:00 CST on 11/10.\\n\\n| Period (CST) | Wind sustained | Gusts | Precip chance | Lightning/T-storm | Temp |\\n|---|---|---|---|---|---|\\n| 11/8 23:00 | 0 mph (0 m/s) | not provided | 24% (slight chance showers) | None in text | 54 F (12.2 C) |\\n| 11/9 00:00–11:00 | 0 mph (0 m/s) | not provided | 5–13% | None | 53–60 F (11.7–15.6 C) |\\n| 11/9 12:00–11/10 11:00 | 5 mph S (2.2 m/s) | not provided | 0–9% | None | 54–64 F (12.2–17.8 C) |\\n| 11/10 12:00–22:00 | 5 mph SW/S (2.2 m/s) | not provided | 0% | None | 57–69 F (13.9–20.6 C) |\\n\\n- **NWS alerts:** none active (count 0).\\n- **Wind:** the forecast maximum is 5 mph (2.2 m/s), well below the 20–25 mph screening range. No hours are flagged.\\n- **Temperature:** the range is 53–69 F (11.7–20.6 C). Neither the 95 F heat threshold nor the 20 F cold threshold is approached.\\n- **Precipitation:** the only notable value is a 24% chance of rain showers at 23:00 on 11/8. After that, chances are 13% or less.\\n- **Lightning:** no thunderstorms are mentioned in any forecast period.\\n\\n**Data gaps:**\\n- The feed provides no gust values, so gusts can't be confirmed. The 0 mph winds overnight are the forecast's calm value, not a measurement.\\n- The feed provides no visibility. Humidity reaches 92–100% overnight on 11/9 and 11/10, which is a fog-possible signal. I can't confirm fog or visibility from this data.\\n- The forecast is 24 hours short of a full 48 hours (23:00 CST 11/8 to 22:00 CST 11/10). The window after 22:00 on 11/10 is not covered.\\n\\nThese are general screening thresholds only. Site procedures, permits, the crane manufacturer's load charts and the person in charge make the actual go/no-go decision. Check on-site anemometer readings …",
+        "status": "ok"
+      },
+      {
+        "name": "consult_agent",
+        "args": "{\n  \"agent_id\": \"renewable-forecaster\",\n  \"question\": \"Solar site near Midland, TX (31.997N, -102.078W). Forecast solar irradiance (GHI/DNI) and expected PV output profile for the next 48 hours from 2026-11-08 23:51 CST (Central time). Include cloud cover, daily totals, and sources with data timestamps.\"\n}",
+        "result": "{\"agent\":\"Renewable Output Forecaster\",\"answer\":\"## Solar forecast: Midland, TX (31.997N, -102.078W)\\n\\n**Source:** Open-Meteo Forecast API, via `get_renewable_forecast`. The grid point is 31.992N, -102.092W at 851 m, timezone America/Chicago (CST). The tool returned no model-run timestamp. The data covers hourly steps from 2026-11-08 23:00 to 2026-11-10 22:00 local, which is 48 hours.\\n\\n**Gap:** the tool returns **GHI only, with no DNI**, so I can't report DNI.\\n\\n### Daily summary\\n| Day | Peak GHI (W/m²) | GHI total (kWh/m²)* | Mean solar CF (24 h) | Full-load hours* |\\n|---|---|---|---|---|\\n| Nov 9 | 541 (12:00) | 2.87 | 0.095 | 2.3 |\\n| Nov 10 (to 22:00) | 603 (13:00) | 3.12 | 0.109 | 2.5 |\\n\\n*Summed from the hourly values (1 h steps). Nov 8 has only one hour (23:00), with zero output.\\n\\n### Hourly profile (daylight, local time)\\n| Hour | Nov 9 GHI / CF / cloud % | Nov 10 GHI / CF / cloud % |\\n|---|---|---|\\n| 08 | 29 / 0.02 / 55 | 10 / 0.01 / 100 |\\n| 09 | 215 / 0.17 / 47 | 73 / 0.06 / 100 |\\n| 10 | 259 / 0.21 / 64 | 124 / 0.10 / 100 |\\n| 11 | 356 / 0.29 / 84 | 275 / 0.22 / 100 |\\n| 12 | **541 / 0.43** / 60 | 450 / 0.36 / 100 |\\n| 13 | 393 / 0.31 / 62 | **603 / 0.48** / 100 |\\n| 14 | 372 / 0.30 / 74 | 464 / 0.37 / 60 |\\n| 15 | 329 / 0.26 / 100 | 516 / 0.41 / 18 |\\n| 16 | 203 / 0.16 / 100 | 379 / 0.30 / 4 |\\n| 17 | 169 / 0.14 / 31 | 202 / 0.16 / 2 |\\n| 18 | 0 | 26 / 0.02 / 0 |\\n\\n### Cloud cover\\n- **Nov 9:** mostly cloudy, between 31% and 100% during daylight. The cloud is heaviest at 15:00–16:00 (100%).\\n- **Nov 10:** overcast (100%) until 13:00, then clearing to 0–4% from 16:00. The afternoon is clearer, but the sun is lower by then.\\n\\n### Best and worst hours\\n- **Best:** Nov 10 13:00 (CF 0.48, GHI 603 W/m²). On Nov 9 the best is 12:00 (CF 0.43).\\n- **Worst daylight hours:** Nov 10 08:00 (CF 0.008) and Nov 9 08:00 (CF 0.023).\\n- Output is zero from about 18:00 to 07:00 on both nights.\\n\\n**Assumptions:** solar CF = GHI/1000 × 0.80 performance ratio. Th…",
+        "status": "ok"
+      },
+      {
+        "name": "consult_agent",
+        "args": "{\n  \"agent_id\": \"seismicity-monitor\",\n  \"question\": \"Recent seismic activity within ~100 km of Midland, TX (31.997N, -102.078W) (Permian Basin) over the past 30 days, and the past 7 days specifically. List events with magnitude, distance, depth, time (UTC and Central), largest event, trend, and source/data timestamps. Note any M3+ events.\"\n}",
+        "result": "{\"agent\":\"Induced Seismicity Monitor\",\"answer\":\"# Midland, TX: seismicity within 100 km\\n\\n**Source:** USGS Earthquake Catalog (FDSN). Queried 2026-11-09 05:51 UTC (2026-11-08 23:51 CST). M≥2.0 only. USGS data is preliminary and may be revised. Distances are my own approximate calculations from 31.997, -102.078, converted to km. 1 km ≈ 0.62 mi.\\n\\n## Past 7 days (Nov 2–9 UTC): 3 events, all M2–3, none M3+\\n\\n| UTC | Central | M | Dist (km) | Depth (km) | Location |\\n|---|---|---|---|---|---|\\n| 11-04 10:17 | 11-04 04:17 CST | 2.5 | ~35 | 7.1 | 24 km W of Garden City |\\n| 11-03 17:34 | 11-03 11:34 CST | 2.3 | ~20 | 8.5 | 11 km WSW of Stanton |\\n| 11-03 15:37 | 11-03 09:37 CST | 2.4 | ~11 | 7.0 | 10 km S of Midland |\\n\\n## Past 30 days: 16 events (15 in M2–3, 1 in M3–4, none M4+)\\n\\n| UTC | Central | M | Dist (km) | Depth (km) | Location |\\n|---|---|---|---|---|---|\\n| 11-01 08:16 | 11-01 02:16 CST | 2.7 | ~21 | 8.8 | 10 km WSW of Stanton |\\n| 10-31 17:31 | 10-31 12:31 CDT | 2.1 | ~20 | 8.4 | 11 km WSW of Stanton |\\n| 10-29 15:12 | 10-29 10:12 CDT | 2.0 | ~74 | 7.6 | 29 km NW of Goldsmith |\\n| 10-26 22:30 | 10-26 17:30 CDT | 2.0 | ~49 | 7.4 | 25 km SW of Garden City |\\n| 10-26 00:35 | 10-25 19:35 CDT | 2.3 | ~21 | 8.8 | 10 km WSW of Stanton |\\n| 10-24 01:22 | 10-23 20:22 CDT | 2.2 | ~19 | 6.4 | 18 km NNE of Midland |\\n| 10-23 23:51 | 10-23 18:51 CDT | 2.0 | ~48 | 6.6 | 25 km SW of Garden City |\\n| 10-21 06:02 | 10-21 01:02 CDT | 2.1 | ~49 | 8.6 | 33 km WSW of Ackerly |\\n| 10-20 19:45 | 10-20 14:45 CDT | 2.5 | ~33 | 8.8 | 20 km NW of Stanton |\\n| 10-19 06:28 | 10-19 01:28 CDT | 2.2 | ~29 | 6.1 | 8 km NW of Stanton |\\n| **10-17 22:11** | **10-17 17:11 CDT** | **3.1** | **~28** | **6.5** | **8 km NW of Stanton** |\\n| 10-11 18:40 | 10-11 13:40 CDT | 2.1 | ~34 | 7.8 | 20 km NW of Stanton |\\n| 10-11 04:27 | 10-10 23:27 CDT | 2.1 | ~21 | 8.7 | 21 km NNW of Midland |\\n\\nThe 7-day table also appears in the 30-day count, so the three events above (11-04, 11-03, 11-03) are the o…",
+        "status": "ok"
+      }
+    ],
+    "answerExcerpt": "Verdict: GO on weather and seismic grounds, with on-site checks. Solar output will be low. Site procedures and the person in charge make the final call.\nWeather (NWS, hourly forecast issued 11/8 22:26 CST, alerts checked 23:51 CST)\n\nNo active alerts. No thunderstorms are mentioned.\nWind is 0–5 mph (≤2.2 m/s) through 22:00 CST on 11/10. That is far below the 20–25 mph lift screening range.\nTemperatures run 53–69 °F (11.7–20.6 °C).\nRain chance is 24% at 23:00 tonight and 13% or less after that.\nGaps: the feed has no gust or visibility data. The forecast also ends at 22:00 on 11/10, short of a full 48 hours.\n\nSolar output (Open-Meteo, no model-run timestamp; data covers 11/8 23:00 to 11/10 22:0",
+    "sources": [
+      {
+        "label": "USGS event count, 100 km around Midland TX, M2+, last 7 days",
+        "url": "https://earthquake.usgs.gov/fdsnws/event/1/count?latitude=31.9973&longitude=-102.0779&maxradiuskm=100&minmagnitude=2&starttime=2026-11-02T05%3A52%3A03.437Z",
+        "capturedAt": "2026-11-09T05:52:03.481Z",
+        "file": "07-mission-control-source-1.png"
+      },
+      {
+        "label": "National Weather Service: Midland TX hourly forecast table",
+        "url": "https://forecast.weather.gov/MapClick.php?lat=31.9973&lon=-102.0779&FcstType=digital",
+        "capturedAt": "2026-11-09T05:52:04.078Z",
+        "file": "07-mission-control-source-2.png"
+      }
+    ]
   }
 ]

@@ -74,6 +74,22 @@ single dense `prioritize_patches` call plus the answer, so it lands near the all
 app's own telemetry (`data/telemetry.jsonl`), not from `npm run cost`. Its data feeds (MSRC, CISA, FIRST.org, NVD) are
 free; the only extra cost is the first call of each hour, which downloads about 30 MB from MSRC and is then cached.
 
+**Mission Control (orchestrator): cost multiplies with the specialists it consults.** Each `consult_agent` call is a full
+specialist session billed on its own, on top of Mission Control's own turn (about 3 to 4 credits to plan, delegate and
+write the brief). Measured from the app's telemetry on the default model:
+
+| Brief | Mission Control turn | Specialists consulted (credits each) | Total | USD |
+|---|---|---|---|---|
+| Midland solar site, 3 specialists | 3.72 | weather 3.37, renewables 3.94, seismicity 4.65 | **15.68** | **$0.157** |
+| Midland weather + seismicity, 2 specialists | 2.78 | weather 2.19, seismicity 4.74 | **9.71** | **$0.097** |
+
+That is **3 to 5 times a single-agent turn** (about 3 credits) for a question that would otherwise need three separate
+chats. Delegated turns appear in monitoring as their own rows tagged "via Mission Control", so the dashboard's AI-credit
+total already includes them. Gotchas: the model decides how many specialists to call, so cost per question varies; it can
+call the same specialist twice (the seismicity agent made two tool calls above); and a brief that needs all six
+specialists would cost roughly 20 to 30 credits ($0.20 to $0.30), an extrapolation, not a measurement. Mission Control has
+no Copilot Studio version, so it incurs no Copilot Credits.
+
 ### How the number is built (verified)
 
 Each model call is billed as

@@ -5,7 +5,7 @@
 //   npm start            (in another terminal)
 //   npm run proof        -> docs/proof/*.png and docs/proof/evidence.json
 // Uses Microsoft Edge (installed with Windows) through Playwright; no browser download is needed.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright-core";
 import { agents } from "../server/agents.js";
@@ -97,6 +97,13 @@ const cases: Case[] = [
       ];
     },
   },
+  {
+    agentId: "mission-control",
+    sources: () => [
+      { label: "USGS event count, 100 km around Midland TX, M2+, last 7 days", url: `https://earthquake.usgs.gov/fdsnws/event/1/count?latitude=31.9973&longitude=-102.0779&maxradiuskm=100&minmagnitude=2&starttime=${encodeURIComponent(new Date(Date.now() - 7 * 86_400_000).toISOString())}`, mode: "page", zoom: 6 },
+      { label: "National Weather Service: Midland TX hourly forecast table", url: "https://forecast.weather.gov/MapClick.php?lat=31.9973&lon=-102.0779&FcstType=digital", mode: "page", settleMs: 3000 },
+    ],
+  },
 ];
 
 async function banner(page: Page, text: string) {
@@ -110,10 +117,14 @@ async function banner(page: Page, text: string) {
 }
 
 const evidence: Record<string, unknown>[] = [];
+// ONLY=agent-id[,agent-id] captures just those agents and merges them into the existing evidence.json,
+// so earlier captures (whose prose in docs/proof.md cites their exact values) are left untouched.
+const only = process.env.ONLY?.split(",");
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const ctx = await browser.newContext({ viewport: { width: 1500, height: 1000 }, locale: "en-US" });
 
 for (const [i, c] of cases.entries()) {
+  if (only && !only.includes(c.agentId)) continue;
   const agent = agents.find((a) => a.id === c.agentId)!;
   const n = String(i + 1).padStart(2, "0");
   const page = await ctx.newPage();
@@ -184,6 +195,9 @@ for (const [i, c] of cases.entries()) {
   console.log(`  tools: ${tools.map((t) => `${t.name}(${t.status})`).join(", ")}`);
 }
 
-writeFileSync(join(OUT, "evidence.json"), JSON.stringify(evidence, null, 2));
+const evidencePath = join(OUT, "evidence.json");
+const previous: { agentId: string }[] = only && existsSync(evidencePath) ? JSON.parse(readFileSync(evidencePath, "utf8")) : [];
+const merged = [...previous.filter((e) => !evidence.some((n) => n.agentId === e.agentId)), ...evidence];
+writeFileSync(evidencePath, JSON.stringify(merged, null, 2));
 await browser.close();
 console.log("\nwrote docs/proof/*.png and evidence.json");

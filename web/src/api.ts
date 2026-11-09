@@ -18,6 +18,8 @@ export interface AgentInfo {
   tagline: string;
   description: string;
   studioSchemaName: string;
+  /** False when the agent has no Copilot Studio deployment (the Mission Control orchestrator). */
+  studio?: boolean;
   samplePrompts: string[];
   tools: { name: string; description?: string }[];
 }

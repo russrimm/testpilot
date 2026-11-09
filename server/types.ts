@@ -15,6 +15,10 @@ export interface AgentDefinition {
   samplePrompts: string[];
   /** Authoritative sites a Copilot Studio agent should search, since Studio agents can't call this app's API tools. */
   studioSources: string[];
+  /** False for agents that have no Copilot Studio deployment (default true). */
+  studio?: boolean;
+  /** True for agents that delegate to other agents instead of calling data tools themselves. */
+  orchestrator?: boolean;
 }
 
 type PropSpec = { type: "string" | "number" | "boolean"; description: string; enum?: string[] };

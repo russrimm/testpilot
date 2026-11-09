@@ -11,6 +11,7 @@ const cases = [
   { agentId: "grid-market-analyst", message: "Which NYISO zones have the highest prices right now, and is congestion the reason?", expectTool: "get_latest_prices" },
   { agentId: "renewable-forecaster", message: "Forecast solar output for Phoenix, AZ over the next 48 hours.", expectTool: "get_renewable_forecast" },
   { agentId: "zero-day-triage", message: "I run Windows Server 2022 and Exchange Server 2019. What should I patch first?", expectTool: "prioritize_patches" },
+  { agentId: "mission-control", message: "Brief me on Midland, TX for the next 24 hours: weather hazards and seismic activity in the Permian Basin over the last 7 days.", expectTool: "consult_agent" },
 ];
 
 const agents = (await (await fetch(`${base}/api/agents`)).json()) as { id: string }[];
@@ -42,6 +43,7 @@ const before = metricsBefore;
 const m = (await (await fetch(`${base}/api/metrics?window=24h`)).json()) as any;
 const checks: [string, boolean, string][] = [
   ["turns recorded", m.totals.turns - before.turns >= cases.length, `${m.totals.turns - before.turns} new turns`],
+  ["delegated specialist turns recorded", m.totals.delegatedTurns - before.delegatedTurns >= 2 && m.recent.some((r: any) => r.delegatedBy === "mission-control"), `${m.totals.delegatedTurns - before.delegatedTurns} delegated turns, ${(m.totals.delegatedCredits - before.delegatedCredits).toFixed(2)} credits`],
   ["no failed turns", m.totals.errors - before.errors === 0, `${m.totals.errors - before.errors} new failures`],
   ["AI credits captured", m.totals.aiCredits > before.aiCredits, `${(m.totals.aiCredits - before.aiCredits).toFixed(2)} credits`],
   ["tool calls captured", m.totals.toolCalls > before.toolCalls, `${m.totals.toolCalls - before.toolCalls} tool calls`],

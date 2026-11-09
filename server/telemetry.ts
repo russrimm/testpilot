@@ -34,6 +34,8 @@ export interface TurnRecord {
   /** Copilot Studio floor from the published rate card (2 credits per generative answer). An estimate, never measured. */
   studioEstimatedCredits: number;
   answerChars: number;
+  /** Set when another agent (Mission Control) started this turn on its own behalf. */
+  delegatedBy?: string;
   error?: string;
 }
 
@@ -192,7 +194,7 @@ export class Telemetry {
     appendFile(this.file, JSON.stringify({ k, ts, v }) + "\n", () => {});
   }
 
-  begin(meta: { agentId: string; runtime: Runtime; model?: string; conversationId: string }) {
+  begin(meta: { agentId: string; runtime: Runtime; model?: string; conversationId: string; delegatedBy?: string }) {
     return new TurnRecorder(this, meta);
   }
 
@@ -363,7 +365,7 @@ export class Telemetry {
     const recent = [...turns].sort((a, b) => b.ts - a.ts).slice(0, 25).map((t) => ({
       id: t.id, ts: t.ts, agentId: t.agentId, runtime: t.runtime, model: t.model ?? null, status: t.status, durationMs: t.durationMs,
       firstTokenMs: t.firstTokenMs ?? null, tools: t.tools.length, toolErrors: t.tools.filter((x) => !x.ok).length, aiCredits: round(t.aiCredits, 3),
-      studioEstimatedCredits: t.studioEstimatedCredits, error: t.error ?? null,
+      studioEstimatedCredits: t.studioEstimatedCredits, error: t.error ?? null, delegatedBy: t.delegatedBy ?? null,
     }));
 
     const toolErrors = toolStats.filter((t) => !t.ok).length;
@@ -380,6 +382,8 @@ export class Telemetry {
       avgCreditsPerTurn: sdkTurns.length ? round(credits / sdkTurns.length, 2) : null,
       studioEstimatedCredits: turns.reduce((a, t) => a + t.studioEstimatedCredits, 0),
       active: this.active.size,
+      delegatedTurns: turns.filter((t) => t.delegatedBy).length,
+      delegatedCredits: round(turns.filter((t) => t.delegatedBy).reduce((a, t) => a + t.aiCredits, 0), 3),
       upstreamCalls: up.length, upstreamErrors: up.filter(isErrorCall).length,
     };
 
@@ -499,13 +503,17 @@ export class TurnRecorder {
   private toolStart = new Map<string, { name: string; at: number }>();
   private failed?: string;
 
-  constructor(private store: Telemetry, meta: { agentId: string; runtime: Runtime; model?: string; conversationId: string }) {
+  constructor(private store: Telemetry, meta: { agentId: string; runtime: Runtime; model?: string; conversationId: string; delegatedBy?: string }) {
     this.rec = {
       id: crypto.randomUUID(), ts: this.t0, agentId: meta.agentId, runtime: meta.runtime, model: meta.model, conversation: meta.conversationId.slice(0, 8),
       status: "ok", durationMs: 0, tools: [], apiCalls: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0,
-      aiCredits: 0, creditsReported: true, studioEstimatedCredits: 0, answerChars: 0,
+      aiCredits: 0, creditsReported: true, studioEstimatedCredits: 0, answerChars: 0, delegatedBy: meta.delegatedBy,
     };
     store.markActive(this.rec.id, { agentId: meta.agentId, runtime: meta.runtime, since: this.t0 });
+  }
+
+  get aiCredits() {
+    return this.rec.aiCredits;
   }
 
   /** Observe every stream event the runtime emits to the client. */

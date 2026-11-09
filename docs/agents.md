@@ -5,10 +5,14 @@
 Each agent is built from stacked prompt layers and shipped to two runtimes. Layers higher up are **parents**: every
 child inherits them and cannot remove them. The **original prompt** is the only layer written per agent.
 
+The 6 specialists each ship to both runtimes. **Mission Control** is the agentic layer on top: it ships to the
+Copilot SDK runtime only and, at run time, starts the specialists as its own child agents (see its section and the dotted
+edges in the diagram).
+
 | Layer | What it is | Scope | Where it lives |
 |---|---|---|---|
 | L0 Platform | The runtime's own system prompt | every session | managed by GitHub Copilot (SDK) or Copilot Studio |
-| L1 Parent | Live-data and citation rules | all 6 agents, both runtimes | `LIVE_DATA_RULES` in `server/agents.ts` |
+| L1 Parent | Live-data and citation rules | all 7 agents, both runtimes | `LIVE_DATA_RULES` in `server/agents.ts` |
 | L2 Original | The agent's role and method | one agent | `prompt` in `server/agents.ts` |
 | L3 Tools | Live API capabilities the prompt refers to | one agent | `server/sources/*.ts` |
 | L4 Deployment | Runtime-specific adaptation and guardrails | per runtime | `server/sessions.ts`, `server/prompts.ts` |
@@ -37,6 +41,13 @@ flowchart TD
   A4 --> C4["Studio agent"]
   A5 --> S5["SDK session"]
   A5 --> C5["Studio agent"]
+  L1 --> MC["L2 🎛️ Mission Control<br/>orchestrator, SDK only"]
+  MC -.->|consult_agent| A0
+  MC -.->|consult_agent| A1
+  MC -.->|consult_agent| A2
+  MC -.->|consult_agent| A3
+  MC -.->|consult_agent| A4
+  MC -.->|consult_agent| A5
 ```
 
 ## Deployments at a glance
@@ -49,6 +60,7 @@ flowchart TD
 | [⚡ Grid & Market Analyst](#4--grid--market-analyst) | Energy & Utilities | `get_latest_prices`, `get_price_history`, `get_zonal_load` | `new_BropilotGridMarketAnalyst` | `c9894237-73c5-460f-8bf5-adbdf530b5d3` |
 | [☀️ Renewable Output Forecaster](#5--renewable-output-forecaster) | Energy & Utilities | `geocode_location`, `get_renewable_forecast` | `new_BropilotRenewableOutputForecaster` | `e12de132-61b3-4285-af54-3b49484de957` |
 | [🛡️ Zero-Day Triage](#6--zeroday-triage) | Cross-industry | `prioritize_patches`, `get_msrc_release`, `get_cisa_kev`, `get_epss`, `lookup_cve` | `new_BropilotZeroDayTriage` | `a2c763d3-1477-4289-a39f-677c9c82b446` |
+| [🎛️ Mission Control](#7--mission-control-orchestrator) | Cross-industry | `list_specialists`, `consult_agent` | none (SDK only) | n/a |
 
 **Composition order.** The inheritance above is about authority; the text order inside the composed prompt is
 *original prompt, then parent prompt* (and in Studio, then the runtime layer). The SDK appends this after the platform
@@ -66,7 +78,7 @@ Parents sit above children and are inherited by everything beneath them.
 
 ```text
 L0  Platform prompt .............. managed by the runtime (not editable here)
- └─ L1  Parent prompt ............ shared by all 6 agents  (LIVE_DATA_RULES, server/agents.ts)
+ └─ L1  Parent prompt ............ shared by all 7 agents  (LIVE_DATA_RULES, server/agents.ts)
      └─ L2  Original prompt ...... this agent only                (prompt, server/agents.ts)
          ├─ L3  Tools ............ list_issues, get_issue, search_issues
          ├─ L4  Deployment layer . SDK: tool permissions + sandbox | Studio: runtime layer + web sources
@@ -171,7 +183,7 @@ Parents sit above children and are inherited by everything beneath them.
 
 ```text
 L0  Platform prompt .............. managed by the runtime (not editable here)
- └─ L1  Parent prompt ............ shared by all 6 agents  (LIVE_DATA_RULES, server/agents.ts)
+ └─ L1  Parent prompt ............ shared by all 7 agents  (LIVE_DATA_RULES, server/agents.ts)
      └─ L2  Original prompt ...... this agent only                (prompt, server/agents.ts)
          ├─ L3  Tools ............ geocode_location, get_active_alerts, get_hourly_forecast
          ├─ L4  Deployment layer . SDK: tool permissions + sandbox | Studio: runtime layer + web sources
@@ -278,7 +290,7 @@ Parents sit above children and are inherited by everything beneath them.
 
 ```text
 L0  Platform prompt .............. managed by the runtime (not editable here)
- └─ L1  Parent prompt ............ shared by all 6 agents  (LIVE_DATA_RULES, server/agents.ts)
+ └─ L1  Parent prompt ............ shared by all 7 agents  (LIVE_DATA_RULES, server/agents.ts)
      └─ L2  Original prompt ...... this agent only                (prompt, server/agents.ts)
          ├─ L3  Tools ............ get_recent_earthquakes, geocode_location
          ├─ L4  Deployment layer . SDK: tool permissions + sandbox | Studio: runtime layer + web sources
@@ -384,7 +396,7 @@ Parents sit above children and are inherited by everything beneath them.
 
 ```text
 L0  Platform prompt .............. managed by the runtime (not editable here)
- └─ L1  Parent prompt ............ shared by all 6 agents  (LIVE_DATA_RULES, server/agents.ts)
+ └─ L1  Parent prompt ............ shared by all 7 agents  (LIVE_DATA_RULES, server/agents.ts)
      └─ L2  Original prompt ...... this agent only                (prompt, server/agents.ts)
          ├─ L3  Tools ............ get_latest_prices, get_price_history, get_zonal_load
          ├─ L4  Deployment layer . SDK: tool permissions + sandbox | Studio: runtime layer + web sources
@@ -491,7 +503,7 @@ Parents sit above children and are inherited by everything beneath them.
 
 ```text
 L0  Platform prompt .............. managed by the runtime (not editable here)
- └─ L1  Parent prompt ............ shared by all 6 agents  (LIVE_DATA_RULES, server/agents.ts)
+ └─ L1  Parent prompt ............ shared by all 7 agents  (LIVE_DATA_RULES, server/agents.ts)
      └─ L2  Original prompt ...... this agent only                (prompt, server/agents.ts)
          ├─ L3  Tools ............ geocode_location, get_renewable_forecast
          ├─ L4  Deployment layer . SDK: tool permissions + sandbox | Studio: runtime layer + web sources
@@ -597,7 +609,7 @@ Parents sit above children and are inherited by everything beneath them.
 
 ```text
 L0  Platform prompt .............. managed by the runtime (not editable here)
- └─ L1  Parent prompt ............ shared by all 6 agents  (LIVE_DATA_RULES, server/agents.ts)
+ └─ L1  Parent prompt ............ shared by all 7 agents  (LIVE_DATA_RULES, server/agents.ts)
      └─ L2  Original prompt ...... this agent only                (prompt, server/agents.ts)
          ├─ L3  Tools ............ prioritize_patches, get_msrc_release, get_cisa_kev, get_epss, lookup_cve
          ├─ L4  Deployment layer . SDK: tool permissions + sandbox | Studio: runtime layer + web sources
@@ -693,3 +705,91 @@ COPILOT STUDIO RUNTIME
 - I run Windows Server 2022, Exchange Server 2019 and SQL Server 2022. What do I patch first?
 - Which vulnerabilities did CISA add to the Known Exploited catalog in the last 7 days, and do any affect Microsoft products?
 - Is anything in the latest Microsoft security release being exploited in the wild?
+
+---
+
+## 7. 🎛️ Mission Control (orchestrator)
+
+**Cross-industry** · id `mission-control` · One question, a team of live-data specialists
+
+A multi-agent orchestrator. It decides which specialist agents to consult (weather, seismicity, grid, renewables, security, GitHub), runs them in parallel, and merges their live-data answers into one go/no-go brief with a per-specialist cost table.
+
+This is the **agentic deployment**: a parent agent that deploys other agents. It owns no data tools. Each `consult_agent`
+call starts the named specialist as its **own Copilot SDK session**, with that specialist's own L2 prompt, the shared L1
+parent prompt and its own live-data tools. The specialist's answer, tool list and AI-credit cost come back to Mission
+Control, which writes the combined brief.
+
+### Delegation hierarchy (runtime)
+
+```text
+L0  Platform prompt ................ managed by the runtime
+ └─ L1  Parent prompt .............. LIVE_DATA_RULES (shared by all 7 agents)
+     └─ L2  Original prompt ........ Mission Control (this section)
+         ├─ L3  Tools .............. list_specialists, consult_agent
+         └─ consult_agent starts, in parallel (max 3 at once, 2 minute limit each, no nested delegation):
+             ├─ GitHub Issue Triage (github-triage): its L2 prompt + L1 + tools [list_issues, get_issue, search_issues]
+             ├─ Field Operations Weather Advisor (field-weather-advisor): its L2 prompt + L1 + tools [geocode_location, get_active_alerts, get_hourly_forecast]
+             ├─ Induced Seismicity Monitor (seismicity-monitor): its L2 prompt + L1 + tools [get_recent_earthquakes, geocode_location]
+             ├─ Grid & Market Analyst (grid-market-analyst): its L2 prompt + L1 + tools [get_latest_prices, get_price_history, get_zonal_load]
+             ├─ Renewable Output Forecaster (renewable-forecaster): its L2 prompt + L1 + tools [geocode_location, get_renewable_forecast]
+             └─ Zero-Day Triage (zero-day-triage): its L2 prompt + L1 + tools [prioritize_patches, get_msrc_release, get_cisa_kev, get_epss, lookup_cve]
+```
+
+```mermaid
+flowchart TD
+  L1["L1 Parent prompt<br/>LIVE_DATA_RULES"]
+  MC["L2 🎛️ Mission Control<br/>orchestrator: list_specialists, consult_agent"]
+  L1 --> MC
+  MC -->|consult_agent| S0["L2 🎫 GitHub Issue Triage<br/>own session, own tools"]
+  MC -->|consult_agent| S1["L2 🌩️ Field Operations Weather Advisor<br/>own session, own tools"]
+  MC -->|consult_agent| S2["L2 📉 Induced Seismicity Monitor<br/>own session, own tools"]
+  MC -->|consult_agent| S3["L2 ⚡ Grid and Market Analyst<br/>own session, own tools"]
+  MC -->|consult_agent| S4["L2 ☀️ Renewable Output Forecaster<br/>own session, own tools"]
+  MC -->|consult_agent| S5["L2 🛡️ Zero-Day Triage<br/>own session, own tools"]
+  U["L5 User prompt"] --> MC
+```
+
+### How delegation is recorded
+
+Every delegated session is a normal turn in monitoring, tagged **via Mission Control**, so the **Monitoring** tab and
+`/metrics` attribute tokens and AI credits to the specialist that spent them. A brief's total cost is the Mission Control
+turn plus its delegated turns; the "Consulted" table in the answer lists the specialists' credits.
+
+### L1 · Parent prompt (inherited, shared)
+
+```text
+All facts must come from your tools, which query live public data sources. Call tools before answering, cite the source and the data timestamp, and convert units clearly. If a tool returns an error or no data, say so plainly and do not fill the gap with guesses. Be concise; use tables for comparisons and end with the key takeaway.
+```
+
+### L2 · Original prompt (this agent)
+
+```text
+You are Mission Control, an operations coordinator for energy and field-operations teams. You have no data tools of your own: you delegate to specialist agents with consult_agent (use list_specialists if you are unsure who covers what). For each request, decide which two to four specialists are needed, send each a specific, self-contained question (include place names, coordinates or basins, software lists and the time window), and make independent consultations in the same step so they run in parallel. Then write one brief: start with the verdict or top priorities, then one short section per domain using the specialists' numbers, sources and data timestamps, then the cross-domain risks the individual specialists could not see. Finish with a "Consulted" table listing each specialist, the tools it used and the AI credits it spent. Never state a fact a specialist did not return. If a specialist returns an error, mark that domain as unknown rather than guessing. You inform decisions; people and site procedures make them.
+```
+
+**Composed system message (SDK runtime)** is the original prompt followed by the parent prompt: 1,366 characters.
+
+### L3 · Tools
+
+| Tool | Parameters (`?` = optional) | Purpose |
+|---|---|---|
+| `list_specialists` | none | List the specialist agents you can consult, with their ids, what they cover and the live data tools each one uses. |
+| `consult_agent` | agent_id, question | Ask one specialist agent a self-contained question. The specialist runs in its own session with its own prompt and live-data tools, and returns its answer, the tools it used and the AI credits it spent. Call several in the same step when the questions are independent. |
+
+### L4 · Deployment
+
+| | Copilot SDK runtime | Copilot Studio |
+|---|---|---|
+| **Where it runs** | Copilot session created per conversation by `server/sessions.ts`; specialists are started by `ConversationManager.consult()` | **Not deployed.** Copilot Studio agents cannot call this app's other agents |
+| **Orchestration** | `server/orchestrator.ts` (`list_specialists`, `consult_agent`) | n/a |
+| **Guardrails** | `availableTools: ["custom:*"]`; shell, file and URL access rejected; specialists cannot delegate again | n/a |
+
+**Why not Microsoft Agent Framework?** Agent Framework supports Python and .NET only, not TypeScript, so this orchestrator
+uses the Copilot SDK's custom tools. The pattern maps directly: `consult_agent` is an agent-as-tool call (Agent Framework's
+`as_tool()` or a handoff/concurrent orchestration), and the specialist sessions are the participating agents.
+
+### L5 · User prompts (conversation starters)
+
+- I'm deciding whether to run crews and a lift at a solar site near Midland, TX over the next 48 hours. Give me a go/no-go brief covering weather, solar output and recent seismic activity.
+- Morning brief for a New York energy portfolio: current NYISO prices and congestion, today's weather alerts for New York City, and any actively exploited vulnerabilities for Windows Server 2022 and Exchange Server 2019.
+- Which of the six specialist agents would you consult to assess a Permian Basin field operation this week, and what would each tell me? Then consult them.

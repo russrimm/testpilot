@@ -2,8 +2,9 @@ import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CopilotClient, type CopilotSession, type PermissionHandler } from "@github/copilot-sdk";
-import { getAgent, systemMessageFor } from "./agents.js";
-import type { TurnRecorder } from "./telemetry.js";
+import { getAgent, specialists, systemMessageFor } from "./agents.js";
+import { MISSION_CONTROL_ID, setConsultRunner, type ConsultResult } from "./orchestrator.js";
+import type { Telemetry, TurnRecorder } from "./telemetry.js";
 
 export type StreamEvent =
   | { type: "delta"; text: string }
@@ -30,6 +31,71 @@ export class ConversationManager {
   private client = new CopilotClient();
   private started?: Promise<void>;
   private conversations = new Map<string, Conversation>();
+  /** Set by the server so delegated turns are recorded like any other turn. */
+  telemetry?: Telemetry;
+  private consultSlots = 3;
+  private consultWaiters: (() => void)[] = [];
+
+  constructor() {
+    setConsultRunner((agentId, question) => this.consult(agentId, question, MISSION_CONTROL_ID));
+  }
+
+  private async acquireConsultSlot() {
+    if (this.consultSlots > 0) {
+      this.consultSlots--;
+      return;
+    }
+    await new Promise<void>((resolve) => this.consultWaiters.push(resolve));
+  }
+
+  private releaseConsultSlot() {
+    const next = this.consultWaiters.shift();
+    if (next) next();
+    else this.consultSlots++;
+  }
+
+  /**
+   * Runs one specialist as its own session (own prompt, own tools) for an orchestrating agent and returns a compact
+   * result. Specialists cannot delegate further, at most three run at once, and each is cut off after two minutes.
+   */
+  async consult(agentId: string, question: string, by: string): Promise<ConsultResult | { error: string }> {
+    const agent = getAgent(agentId);
+    if (!agent || agent.orchestrator) {
+      return { error: `Unknown specialist '${agentId}'. Valid ids: ${specialists.map((s) => s.id).join(", ")}.` };
+    }
+    if (!question?.trim()) return { error: "question is required." };
+    await this.acquireConsultSlot();
+    const conversationId = `consult-${crypto.randomUUID()}`;
+    const rec = this.telemetry?.begin({ agentId, runtime: "sdk", conversationId, delegatedBy: by });
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 120_000);
+    const t0 = Date.now();
+    let answer = "";
+    const names = new Map<string, string>();
+    const toolsUsed: string[] = [];
+    const toolErrors: string[] = [];
+    let thrown: string | undefined;
+    try {
+      await this.chat(conversationId, agentId, question, undefined, (e) => {
+        rec?.observe(e);
+        if (e.type === "delta") answer += e.text;
+        else if (e.type === "tool_start") {
+          names.set(e.id, e.name);
+          toolsUsed.push(e.name);
+        } else if (e.type === "tool_end" && (!e.success || /^\{"error"/.test(e.result))) toolErrors.push(`${names.get(e.id) ?? "tool"}: ${e.result.slice(0, 160)}`);
+        else if (e.type === "error") thrown = e.message;
+      }, ac.signal, rec);
+    } catch (e) {
+      thrown = (e as Error).message;
+    } finally {
+      clearTimeout(timer);
+      rec?.finish(ac.signal.aborted, thrown);
+      await this.reset(conversationId);
+      this.releaseConsultSlot();
+    }
+    if (thrown) return { error: `${agent.name} failed: ${thrown}` };
+    return { agent: agent.name, answer, toolsUsed, toolErrors, aiCredits: Math.round((rec?.aiCredits ?? 0) * 100) / 100, seconds: Math.round((Date.now() - t0) / 100) / 10 };
+  }
 
   private ensureStarted() {
     this.started ??= this.client.start().catch((e) => {

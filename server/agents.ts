@@ -5,6 +5,7 @@ import { activeAlertsTool, hourlyForecastTool } from "./sources/nws.js";
 import { earthquakesTool } from "./sources/usgs.js";
 import { getIssueTool, listIssuesTool, searchIssuesTool } from "./sources/github.js";
 import { cveLookupTool, epssTool, kevTool, msrcReleaseTool, prioritizePatchesTool } from "./sources/security.js";
+import { makeMissionControl } from "./orchestrator.js";
 
 /** Parent prompt layer shared by every agent in this app; composed after each agent's own prompt. */
 export const LIVE_DATA_RULES =
@@ -115,9 +116,14 @@ export const zeroDayTriage: AgentDefinition = {
   studioSources: ["https://msrc.microsoft.com/update-guide", "https://www.cisa.gov/known-exploited-vulnerabilities-catalog", "https://www.first.org/epss", "https://nvd.nist.gov/vuln"],
 };
 
-export const agents: AgentDefinition[] = [githubTriage, fieldWeatherAdvisor, seismicityMonitor, gridMarketAnalyst, renewableForecaster, zeroDayTriage];
+export const specialists: AgentDefinition[] = [githubTriage, fieldWeatherAdvisor, seismicityMonitor, gridMarketAnalyst, renewableForecaster, zeroDayTriage];
 
-/** Every distinct data tool the agents use (deduplicated by name). The MCP server exposes exactly these. */
-export const dataTools = [...new Map(agents.flatMap((a) => a.tools).map((t) => [t.name, t])).values()];
+/** The parent agent that delegates to the specialists above. */
+export const missionControl = makeMissionControl(specialists);
+
+export const agents: AgentDefinition[] = [...specialists, missionControl];
+
+/** Every distinct data tool the specialists use (deduplicated by name). The MCP server exposes exactly these. */
+export const dataTools = [...new Map(specialists.flatMap((a) => a.tools).map((t) => [t.name, t])).values()];
 
 export const getAgent = (id: string) => agents.find((a) => a.id === id);

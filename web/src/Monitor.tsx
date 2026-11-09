@@ -325,7 +325,7 @@ export function Monitor() {
                     <td>{r.firstTokenMs === null ? "n/a" : ms(r.firstTokenMs)}</td>
                     <td>{r.tools}{r.toolErrors > 0 && <span className="bad-text"> ({r.toolErrors} failed)</span>}</td>
                     <td>{r.runtime === "sdk" ? r.aiCredits.toFixed(2) : r.studioEstimatedCredits ? `≥ ${r.studioEstimatedCredits} est.` : "n/a"}</td>
-                    <td className="muted">{r.error ?? ""}</td>
+                    <td className="muted">{r.delegatedBy ? `via ${r.delegatedBy === "mission-control" ? "Mission Control" : r.delegatedBy}${r.error ? ": " : ""}` : ""}{r.error ?? ""}</td>
                   </tr>
                 ))}
               </tbody>

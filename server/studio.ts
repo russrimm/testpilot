@@ -107,6 +107,7 @@ export class StudioRuntime {
     if (!config) throw new Error("Copilot Studio is not configured.");
     const agent = getAgent(agentId);
     if (!agent) throw new Error(`Unknown agent: ${agentId}`);
+    if (agent.studio === false) throw new Error(`${agent.name} has no Copilot Studio deployment. It orchestrates the other agents in the Copilot SDK runtime.`);
 
     let convo = this.conversations.get(conversationId);
     if (convo && convo.agentId !== agentId) convo = undefined;

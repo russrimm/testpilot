@@ -169,7 +169,8 @@ function Chat({ agent, model, runtime, studioReady }: { agent: AgentInfo; model:
     }
   }, [agent.id, busy, conversationId, model, runtime]);
 
-  const blocked = runtime === "studio" && !studioReady;
+  const studioUnavailable = runtime === "studio" && agent.studio === false;
+  const blocked = runtime === "studio" && (!studioReady || studioUnavailable);
 
   return (
     <div className="chat">
@@ -183,7 +184,9 @@ function Chat({ agent, model, runtime, studioReady }: { agent: AgentInfo; model:
         </div>
       </div>
       <div className="messages">
-        {blocked && <div className="notice">Sign in to Copilot Studio (top right) to chat with the published agent.</div>}
+        {studioUnavailable
+          ? <div className="notice">{agent.name} orchestrates the other agents and runs only in the Copilot SDK runtime. Switch to Copilot SDK (top right) to use it.</div>
+          : blocked && <div className="notice">Sign in to Copilot Studio (top right) to chat with the published agent.</div>}
         {messages.length === 0 && (
           <div className="samples">
             <p>Try:</p>

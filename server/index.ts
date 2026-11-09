@@ -15,6 +15,7 @@ const app = Fastify({ logger: { level: "info" } });
 const manager = new ConversationManager();
 const studio = new StudioRuntime();
 const telemetry = new Telemetry(process.env.BROPILOT_DATA_DIR ?? join(root, "data"));
+manager.telemetry = telemetry;
 telemetry.copilotCheck = async () => {
   const s = await manager.authStatus();
   return { ok: !!s.isAuthenticated, detail: s.isAuthenticated ? `signed in as ${s.login}` : "Copilot is not authenticated. Run `gh auth login` or set GH_TOKEN." };
