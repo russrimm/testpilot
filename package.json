@@ -13,6 +13,7 @@
     "docs": "tsx scripts/docs.ts",
     "proof": "tsx scripts/proof.ts",
     "audit": "tsx scripts/audit.ts",
+    "cost": "tsx scripts/cost.ts",
     "studio:generate": "tsx scripts/studio.ts",
     "studio:deploy": "tsx scripts/studio.ts --deploy",
     "studio:delete": "tsx scripts/studio.ts --delete"

@@ -24,6 +24,10 @@ from the code by `npm run docs`, so rerun it after changing a prompt or redeploy
 original public source (NYISO, USGS, NWS, Open-Meteo, GitHub) captured at the same moment. Regenerate with `npm run proof`
 (server running; uses Microsoft Edge).
 
+**Cost:** [docs/cost.md](docs/cost.md) documents measured and published costs for each scenario (Copilot SDK AI credits,
+Copilot Studio Copilot Credits, Azure and Foundry billing), with estimates at volume and the gotchas that make the bill
+fluctuate. Measure your own with `npm run cost` (real, billable requests).
+
 ## Run
 
 Prerequisites: Node `^20.19` or `>=22.12`, and an authenticated GitHub Copilot environment

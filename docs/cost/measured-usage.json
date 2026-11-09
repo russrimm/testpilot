@@ -1,0 +1,736 @@
+{
+  "measuredAt": "2026-11-09T04:41:21.377Z",
+  "creditUsd": 0.01,
+  "prompts": {
+    "github-triage": "Triage the 15 newest open issues in github/copilot-sdk. Group them by theme and rank by urgency.",
+    "field-weather-advisor": "Any weather alerts or hazards for operations near Midland, TX in the next 24 hours?",
+    "seismicity-monitor": "Summarize the last 30 days of M2+ earthquakes in the Permian Basin.",
+    "grid-market-analyst": "Which NYISO zones have the highest prices right now, and is congestion the reason?",
+    "renewable-forecaster": "Forecast solar output for Phoenix, AZ over the next 48 hours. When are the low-output windows?"
+  },
+  "models": [
+    {
+      "id": "auto",
+      "name": "Auto"
+    },
+    {
+      "id": "claude-sonnet-5.5",
+      "name": "Claude Sonnet 5.5",
+      "tokenPrices": {
+        "inputPrice": 200,
+        "outputPrice": 1000,
+        "cachePrice": 10,
+        "cacheReadPrice": 10,
+        "cacheWritePrice": 250,
+        "cacheWrite1hPrice": 400,
+        "contextMax": 200000,
+        "maxPromptTokens": 200000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 200,
+          "outputPrice": 1000,
+          "cachePrice": 10,
+          "cacheReadPrice": 10,
+          "cacheWritePrice": 250,
+          "cacheWrite1hPrice": 400,
+          "contextMax": 936000,
+          "maxPromptTokens": 936000
+        }
+      }
+    },
+    {
+      "id": "claude-sonnet-5",
+      "name": "Claude Sonnet 5",
+      "tokenPrices": {
+        "inputPrice": 200,
+        "outputPrice": 1000,
+        "cachePrice": 20,
+        "cacheReadPrice": 20,
+        "cacheWritePrice": 250,
+        "cacheWrite1hPrice": 400,
+        "contextMax": 200000,
+        "maxPromptTokens": 200000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 200,
+          "outputPrice": 1000,
+          "cachePrice": 20,
+          "cacheReadPrice": 20,
+          "cacheWritePrice": 250,
+          "cacheWrite1hPrice": 400,
+          "contextMax": 936000,
+          "maxPromptTokens": 936000
+        }
+      }
+    },
+    {
+      "id": "claude-haiku-5.5",
+      "name": "Claude Haiku 5.5",
+      "tokenPrices": {
+        "inputPrice": 10,
+        "outputPrice": 50,
+        "cachePrice": 1,
+        "cacheReadPrice": 1,
+        "cacheWritePrice": 12.5,
+        "cacheWrite1hPrice": 20,
+        "contextMax": 100000,
+        "maxPromptTokens": 100000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 50,
+          "outputPrice": 250,
+          "cachePrice": 5,
+          "cacheReadPrice": 5,
+          "cacheWritePrice": 62.5,
+          "cacheWrite1hPrice": 100,
+          "contextMax": 936000,
+          "maxPromptTokens": 936000
+        }
+      }
+    },
+    {
+      "id": "claude-haiku-4.5",
+      "name": "Claude Haiku 4.5",
+      "tokenPrices": {
+        "inputPrice": 100,
+        "outputPrice": 500,
+        "cachePrice": 10,
+        "cacheReadPrice": 10,
+        "cacheWritePrice": 125,
+        "batchSize": 1000000
+      }
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "name": "GPT-6.1 Sol",
+      "tokenPrices": {
+        "inputPrice": 200,
+        "outputPrice": 1000,
+        "cachePrice": 10,
+        "cacheReadPrice": 10,
+        "cacheWritePrice": 250,
+        "contextMax": 272000,
+        "maxPromptTokens": 272000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 400,
+          "outputPrice": 1500,
+          "cachePrice": 20,
+          "cacheReadPrice": 20,
+          "cacheWritePrice": 500,
+          "contextMax": 922000,
+          "maxPromptTokens": 922000
+        }
+      }
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "name": "GPT-6.1 Terra",
+      "tokenPrices": {
+        "inputPrice": 100,
+        "outputPrice": 500,
+        "cachePrice": 5,
+        "cacheReadPrice": 5,
+        "cacheWritePrice": 125,
+        "contextMax": 272000,
+        "maxPromptTokens": 272000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 200,
+          "outputPrice": 750,
+          "cachePrice": 10,
+          "cacheReadPrice": 10,
+          "cacheWritePrice": 250,
+          "contextMax": 1000000,
+          "maxPromptTokens": 1000000
+        }
+      }
+    },
+    {
+      "id": "gpt-6-sol",
+      "name": "GPT-6 Sol",
+      "tokenPrices": {
+        "inputPrice": 200,
+        "outputPrice": 1000,
+        "cachePrice": 20,
+        "cacheReadPrice": 20,
+        "cacheWritePrice": 250,
+        "contextMax": 272000,
+        "maxPromptTokens": 272000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 400,
+          "outputPrice": 1500,
+          "cachePrice": 40,
+          "cacheReadPrice": 40,
+          "cacheWritePrice": 500,
+          "contextMax": 872000,
+          "maxPromptTokens": 872000
+        }
+      }
+    },
+    {
+      "id": "gpt-6-luna",
+      "name": "GPT-6 Luna",
+      "tokenPrices": {
+        "inputPrice": 10,
+        "outputPrice": 50,
+        "cachePrice": 1,
+        "cacheReadPrice": 1,
+        "cacheWritePrice": 12.5,
+        "contextMax": 272000,
+        "maxPromptTokens": 272000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 20,
+          "outputPrice": 75,
+          "cachePrice": 2,
+          "cacheReadPrice": 2,
+          "cacheWritePrice": 25,
+          "contextMax": 872000,
+          "maxPromptTokens": 872000
+        }
+      }
+    },
+    {
+      "id": "gpt-5.6-sol",
+      "name": "GPT-5.6 Sol",
+      "tokenPrices": {
+        "inputPrice": 400,
+        "outputPrice": 2000,
+        "cachePrice": 40,
+        "cacheReadPrice": 40,
+        "cacheWritePrice": 500,
+        "contextMax": 272000,
+        "maxPromptTokens": 272000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 800,
+          "outputPrice": 3000,
+          "cachePrice": 80,
+          "cacheReadPrice": 80,
+          "cacheWritePrice": 1000,
+          "contextMax": 922000,
+          "maxPromptTokens": 922000
+        }
+      }
+    },
+    {
+      "id": "gpt-5.6-sol-fast",
+      "name": "GPT-5.6 Sol Fast (Internal only)",
+      "tokenPrices": {
+        "inputPrice": 800,
+        "outputPrice": 4000,
+        "cachePrice": 80,
+        "cacheReadPrice": 80,
+        "cacheWritePrice": 1000,
+        "contextMax": 272000,
+        "maxPromptTokens": 272000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 1600,
+          "outputPrice": 6000,
+          "cachePrice": 160,
+          "cacheReadPrice": 160,
+          "cacheWritePrice": 2000,
+          "contextMax": 922000,
+          "maxPromptTokens": 922000
+        }
+      }
+    },
+    {
+      "id": "gpt-5.6-terra",
+      "name": "GPT-5.6 Terra",
+      "tokenPrices": {
+        "inputPrice": 200,
+        "outputPrice": 1200,
+        "cachePrice": 20,
+        "cacheReadPrice": 20,
+        "cacheWritePrice": 250,
+        "contextMax": 272000,
+        "maxPromptTokens": 272000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 400,
+          "outputPrice": 1800,
+          "cachePrice": 40,
+          "cacheReadPrice": 40,
+          "cacheWritePrice": 500,
+          "contextMax": 922000,
+          "maxPromptTokens": 922000
+        }
+      }
+    },
+    {
+      "id": "gpt-5.6-luna",
+      "name": "GPT-5.6 Luna",
+      "tokenPrices": {
+        "inputPrice": 20,
+        "outputPrice": 120,
+        "cachePrice": 2,
+        "cacheReadPrice": 2,
+        "cacheWritePrice": 25,
+        "contextMax": 200000,
+        "maxPromptTokens": 200000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 40,
+          "outputPrice": 180,
+          "cachePrice": 4,
+          "cacheReadPrice": 4,
+          "cacheWritePrice": 50,
+          "contextMax": 922000,
+          "maxPromptTokens": 922000
+        }
+      }
+    },
+    {
+      "id": "gpt-5.3-codex",
+      "name": "GPT-5.3-Codex",
+      "tokenPrices": {
+        "inputPrice": 175,
+        "outputPrice": 1400,
+        "cachePrice": 17.5,
+        "cacheReadPrice": 17.5,
+        "cacheWritePrice": 0,
+        "contextMax": 272000,
+        "maxPromptTokens": 272000,
+        "batchSize": 1000000
+      }
+    },
+    {
+      "id": "mai-code-1.1-flash",
+      "name": "MAI-Code-1.1-Flash",
+      "tokenPrices": {
+        "inputPrice": 20,
+        "outputPrice": 120,
+        "cachePrice": 2,
+        "cacheReadPrice": 2,
+        "cacheWritePrice": 25,
+        "contextMax": 128000,
+        "maxPromptTokens": 128000,
+        "batchSize": 1000000
+      }
+    },
+    {
+      "id": "grok-4.7",
+      "name": "Grok 4.7",
+      "tokenPrices": {
+        "inputPrice": 200,
+        "outputPrice": 600,
+        "cachePrice": 50,
+        "cacheReadPrice": 50,
+        "cacheWritePrice": 0,
+        "contextMax": 200000,
+        "maxPromptTokens": 200000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 400,
+          "outputPrice": 1200,
+          "cachePrice": 100,
+          "cacheReadPrice": 100,
+          "cacheWritePrice": 0,
+          "contextMax": 500000,
+          "maxPromptTokens": 500000
+        }
+      }
+    },
+    {
+      "id": "grok-4.6",
+      "name": "Grok 4.6",
+      "tokenPrices": {
+        "inputPrice": 200,
+        "outputPrice": 600,
+        "cachePrice": 50,
+        "cacheReadPrice": 50,
+        "cacheWritePrice": 0,
+        "contextMax": 200000,
+        "maxPromptTokens": 200000,
+        "batchSize": 1000000,
+        "longContext": {
+          "inputPrice": 400,
+          "outputPrice": 1200,
+          "cachePrice": 100,
+          "cacheReadPrice": 100,
+          "cacheWritePrice": 0,
+          "contextMax": 500000,
+          "maxPromptTokens": 500000
+        }
+      }
+    },
+    {
+      "id": "mai-code-2-flash",
+      "name": "MAI-Code-2-Flash",
+      "tokenPrices": {
+        "inputPrice": 10,
+        "outputPrice": 50,
+        "cachePrice": 1,
+        "cacheReadPrice": 1,
+        "cacheWritePrice": 0,
+        "batchSize": 1000000
+      }
+    }
+  ],
+  "runs": [
+    {
+      "agent": "github-triage",
+      "model": "default",
+      "run": 1,
+      "apiCalls": 2,
+      "inputTokens": 15198,
+      "outputTokens": 1805,
+      "cacheReadTokens": 5497,
+      "cacheWriteTokens": 9695,
+      "aiCredits": 4.28492,
+      "creditsReported": true,
+      "usd": 0.0428492,
+      "seconds": 18,
+      "toolCalls": 1,
+      "modelsSeen": [
+        "claude-sonnet-5.5"
+      ]
+    },
+    {
+      "agent": "github-triage",
+      "model": "default",
+      "run": 2,
+      "apiCalls": 2,
+      "inputTokens": 15196,
+      "outputTokens": 2076,
+      "cacheReadTokens": 7712,
+      "cacheWriteTokens": 7478,
+      "aiCredits": 4.02382,
+      "creditsReported": true,
+      "usd": 0.040238199999999995,
+      "seconds": 15,
+      "toolCalls": 1,
+      "modelsSeen": [
+        "claude-sonnet-5.5"
+      ]
+    },
+    {
+      "agent": "field-weather-advisor",
+      "model": "default",
+      "run": 1,
+      "apiCalls": 3,
+      "inputTokens": 19769,
+      "outputTokens": 782,
+      "cacheReadTokens": 11606,
+      "cacheWriteTokens": 8155,
+      "aiCredits": 2.93841,
+      "creditsReported": true,
+      "usd": 0.029384100000000003,
+      "seconds": 8,
+      "toolCalls": 3,
+      "modelsSeen": [
+        "claude-sonnet-5.5"
+      ]
+    },
+    {
+      "agent": "field-weather-advisor",
+      "model": "default",
+      "run": 2,
+      "apiCalls": 3,
+      "inputTokens": 19784,
+      "outputTokens": 737,
+      "cacheReadTokens": 13864,
+      "cacheWriteTokens": 5912,
+      "aiCredits": 2.3552400000000002,
+      "creditsReported": true,
+      "usd": 0.0235524,
+      "seconds": 8,
+      "toolCalls": 3,
+      "modelsSeen": [
+        "claude-sonnet-5.5"
+      ]
+    },
+    {
+      "agent": "seismicity-monitor",
+      "model": "default",
+      "run": 1,
+      "apiCalls": 2,
+      "inputTokens": 16270,
+      "outputTokens": 1027,
+      "cacheReadTokens": 5516,
+      "cacheWriteTokens": 10748,
+      "aiCredits": 3.77036,
+      "creditsReported": true,
+      "usd": 0.037703600000000004,
+      "seconds": 10,
+      "toolCalls": 1,
+      "modelsSeen": [
+        "claude-sonnet-5.5"
+      ]
+    },
+    {
+      "agent": "seismicity-monitor",
+      "model": "default",
+      "run": 2,
+      "apiCalls": 2,
+      "inputTokens": 16278,
+      "outputTokens": 1030,
+      "cacheReadTokens": 7751,
+      "cacheWriteTokens": 8521,
+      "aiCredits": 3.23896,
+      "creditsReported": true,
+      "usd": 0.032389600000000004,
+      "seconds": 10,
+      "toolCalls": 1,
+      "modelsSeen": [
+        "claude-sonnet-5.5"
+      ]
+    },
+    {
+      "agent": "grid-market-analyst",
+      "model": "default",
+      "run": 1,
+      "apiCalls": 2,
+      "inputTokens": 11816,
+      "outputTokens": 629,
+      "cacheReadTokens": 5371,
+      "cacheWriteTokens": 6439,
+      "aiCredits": 2.29366,
+      "creditsReported": true,
+      "usd": 0.0229366,
+      "seconds": 6,
+      "toolCalls": 2,
+      "modelsSeen": [
+        "claude-sonnet-5.5"
+      ]
+    },
+    {
+      "agent": "grid-market-analyst",
+      "model": "default",
+      "run": 2,
+      "apiCalls": 2,
+      "inputTokens": 11808,
+      "outputTokens": 595,
+      "cacheReadTokens": 7491,
+      "cacheWriteTokens": 4311,
+      "aiCredits": 1.74886,
+      "creditsReported": true,
+      "usd": 0.0174886,
+      "seconds": 6,
+      "toolCalls": 2,
+      "modelsSeen": [
+        "claude-sonnet-5.5"
+      ]
+    },
+    {
+      "agent": "renewable-forecaster",
+      "model": "default",
+      "run": 1,
+      "apiCalls": 3,
+      "inputTokens": 21302,
+      "outputTokens": 791,
+      "cacheReadTokens": 11109,
+      "cacheWriteTokens": 10185,
+      "aiCredits": 3.44994,
+      "creditsReported": true,
+      "usd": 0.0344994,
+      "seconds": 9,
+      "toolCalls": 2,
+      "modelsSeen": [
+        "claude-sonnet-5.5"
+      ]
+    },
+    {
+      "agent": "renewable-forecaster",
+      "model": "default",
+      "run": 2,
+      "apiCalls": 3,
+      "inputTokens": 21296,
+      "outputTokens": 932,
+      "cacheReadTokens": 13193,
+      "cacheWriteTokens": 8095,
+      "aiCredits": 3.08928,
+      "creditsReported": true,
+      "usd": 0.0308928,
+      "seconds": 10,
+      "toolCalls": 2,
+      "modelsSeen": [
+        "claude-sonnet-5.5"
+      ]
+    },
+    {
+      "agent": "github-triage",
+      "model": "claude-haiku-4.5",
+      "run": 1,
+      "apiCalls": 3,
+      "inputTokens": 20504,
+      "outputTokens": 1732,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 16754,
+      "aiCredits": 3.33525,
+      "creditsReported": true,
+      "usd": 0.0333525,
+      "seconds": 24,
+      "toolCalls": 4,
+      "modelsSeen": [
+        "claude-haiku-4.5"
+      ]
+    },
+    {
+      "agent": "github-triage",
+      "model": "claude-haiku-4.5",
+      "run": 2,
+      "apiCalls": 3,
+      "inputTokens": 33533,
+      "outputTokens": 2276,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 29783,
+      "aiCredits": 5.235875,
+      "creditsReported": true,
+      "usd": 0.05235875,
+      "seconds": 25,
+      "toolCalls": 16,
+      "modelsSeen": [
+        "claude-haiku-4.5"
+      ]
+    },
+    {
+      "agent": "field-weather-advisor",
+      "model": "claude-haiku-4.5",
+      "run": 1,
+      "apiCalls": 3,
+      "inputTokens": 13908,
+      "outputTokens": 742,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 10096,
+      "aiCredits": 2.0141999999999998,
+      "creditsReported": true,
+      "usd": 0.020141999999999997,
+      "seconds": 12,
+      "toolCalls": 3,
+      "modelsSeen": [
+        "claude-haiku-4.5"
+      ]
+    },
+    {
+      "agent": "field-weather-advisor",
+      "model": "claude-haiku-4.5",
+      "run": 2,
+      "apiCalls": 3,
+      "inputTokens": 14012,
+      "outputTokens": 723,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 10200,
+      "aiCredits": 2.0177,
+      "creditsReported": true,
+      "usd": 0.020177,
+      "seconds": 11,
+      "toolCalls": 3,
+      "modelsSeen": [
+        "claude-haiku-4.5"
+      ]
+    },
+    {
+      "agent": "seismicity-monitor",
+      "model": "claude-haiku-4.5",
+      "run": 1,
+      "apiCalls": 2,
+      "inputTokens": 11439,
+      "outputTokens": 710,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 7691,
+      "aiCredits": 1.691175,
+      "creditsReported": true,
+      "usd": 0.01691175,
+      "seconds": 10,
+      "toolCalls": 1,
+      "modelsSeen": [
+        "claude-haiku-4.5"
+      ]
+    },
+    {
+      "agent": "seismicity-monitor",
+      "model": "claude-haiku-4.5",
+      "run": 2,
+      "apiCalls": 2,
+      "inputTokens": 11390,
+      "outputTokens": 595,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 7646,
+      "aiCredits": 1.6276499999999998,
+      "creditsReported": true,
+      "usd": 0.0162765,
+      "seconds": 8,
+      "toolCalls": 1,
+      "modelsSeen": [
+        "claude-haiku-4.5"
+      ]
+    },
+    {
+      "agent": "grid-market-analyst",
+      "model": "claude-haiku-4.5",
+      "run": 1,
+      "apiCalls": 2,
+      "inputTokens": 7956,
+      "outputTokens": 434,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 4294,
+      "aiCredits": 1.11995,
+      "creditsReported": true,
+      "usd": 0.0111995,
+      "seconds": 7,
+      "toolCalls": 1,
+      "modelsSeen": [
+        "claude-haiku-4.5"
+      ]
+    },
+    {
+      "agent": "grid-market-analyst",
+      "model": "claude-haiku-4.5",
+      "run": 2,
+      "apiCalls": 2,
+      "inputTokens": 7971,
+      "outputTokens": 450,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 4305,
+      "aiCredits": 1.129725,
+      "creditsReported": true,
+      "usd": 0.011297250000000002,
+      "seconds": 7,
+      "toolCalls": 1,
+      "modelsSeen": [
+        "claude-haiku-4.5"
+      ]
+    },
+    {
+      "agent": "renewable-forecaster",
+      "model": "claude-haiku-4.5",
+      "run": 1,
+      "apiCalls": 3,
+      "inputTokens": 15232,
+      "outputTokens": 644,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 7615,
+      "aiCredits": 2.0355749999999997,
+      "creditsReported": true,
+      "usd": 0.02035575,
+      "seconds": 11,
+      "toolCalls": 2,
+      "modelsSeen": [
+        "claude-haiku-4.5"
+      ]
+    },
+    {
+      "agent": "renewable-forecaster",
+      "model": "claude-haiku-4.5",
+      "run": 2,
+      "apiCalls": 3,
+      "inputTokens": 15238,
+      "outputTokens": 662,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 7619,
+      "aiCredits": 2.045275,
+      "creditsReported": true,
+      "usd": 0.020452750000000002,
+      "seconds": 10,
+      "toolCalls": 2,
+      "modelsSeen": [
+        "claude-haiku-4.5"
+      ]
+    }
+  ]
+}
