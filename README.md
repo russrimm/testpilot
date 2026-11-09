@@ -33,6 +33,10 @@ fluctuate. Measure your own with `npm run cost` (real, billable requests).
 credits, data-source health probes and recent turns for every agent on both runtimes, with alert rules and a Prometheus
 `/metrics` endpoint. No extra services or cost. See [docs/monitoring.md](docs/monitoring.md).
 
+**MCP server:** the 16 live-data tools are also an MCP server (`/mcp` over HTTP, `npm run mcp` over stdio, a hosting-ready
+`npm run mcp:http` and Dockerfile), with bearer-key auth. Use them from VS Code, any Copilot SDK agent or Copilot Studio.
+See [docs/mcp.md](docs/mcp.md); verify with `npm run mcp:test`.
+
 ## Run
 
 Prerequisites: Node `^20.19` or `>=22.12`, and an authenticated GitHub Copilot environment
@@ -88,8 +92,8 @@ How the Studio versions get live data: Studio agents can't call this app's TypeS
 Studio's built-in web search, pointed at the same authoritative sources (`studioSources` in `server/agents.ts`) and
 instructed to report only what they find, with URLs and timestamps. This is less precise than the typed tools: a test
 question to the Studio seismicity agent returned 38 events where USGS's count was 158, so verify its figures.
-To give Studio agents the exact same tools, expose them as an MCP server on a public HTTPS endpoint (or as a custom
-connector) and add it as a tool in Studio.
+To give Studio agents the exact same tools, host the MCP server on a public HTTPS endpoint and add it as a tool in Studio
+(steps in [docs/mcp.md](docs/mcp.md)).
 
 Notes:
 - Copilot Studio parses `{...}` in instructions as Power Fx; the generator fails fast if any appear. Instructions are

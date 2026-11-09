@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import { agents } from "./agents.js";
+import { registerMcpRoutes } from "./mcp.js";
 import { ConversationManager, type StreamEvent } from "./sessions.js";
 import { StudioRuntime } from "./studio.js";
 import { studioSchemaName } from "./studioNames.js";
@@ -24,6 +25,9 @@ const WINDOWS: Record<string, number> = { "15m": 900_000, "1h": 3_600_000, "24h"
 app.get<{ Querystring: { window?: string } }>("/api/metrics", async (req) => telemetry.metrics(WINDOWS[req.query.window ?? "1h"] ?? WINDOWS["1h"]));
 
 app.get("/metrics", async (_req, reply) => reply.header("Content-Type", "text/plain; version=0.0.4").send(telemetry.prometheus()));
+
+// MCP endpoint (Streamable HTTP, stateless): exposes the same live-data tools to any MCP client, such as Copilot Studio.
+registerMcpRoutes(app);
 
 app.get("/api/agents", async () =>
   agents.map(({ prompt, tools, ...a }) => ({

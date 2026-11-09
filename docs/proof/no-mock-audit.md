@@ -1,9 +1,9 @@
 # No-mock-data audit
 
-Generated 2026-11-09T05:21:27.577Z by `npm run audit`. Overall: **PASS**
+Generated 2026-11-09T05:41:05.458Z by `npm run audit`. Overall: **PASS**
 
 ## Static scan
-- Source files scanned: 23 (`server/`, `web/src/`)
+- Source files scanned: 26 (`server/`, `web/src/`)
 - Mock/fake/placeholder markers found: 0 (plus 2 expected mentions: the "nothing is simulated" banner and the chat input's HTML placeholder attribute)
 - Mock-data libraries in dependencies: none
 - Bundled data files under `server/`: none
@@ -32,8 +32,8 @@ Hosts contacted: api.first.org, api.github.com, api.msrc.microsoft.com, api.open
 
 ## Independent agreement checks
 - PASS: USGS event count equals the tool's total (tool=157 usgs=157)
-- PASS: NYISO price interval is recent and not in the future (interval=11/09/2026 00:20:00 age=1 min)
-- PASS: NYISO N.Y.C. price equals the raw CSV row (tool=28.05 csv=28.05)
+- PASS: NYISO price interval is recent and not in the future (interval=11/09/2026 00:40:00 age=1 min)
+- PASS: NYISO N.Y.C. price equals the raw CSV row (tool=27.77 csv=27.77)
 - PASS: GitHub newest open issue equals the tool's newest (tool=#2911 github=#2911)
 - PASS: NWS location equals the tool's location (tool=Midland, TX nws=Midland)
 - PASS: CISA KEV catalog total equals the tool's (tool=1769 (v2026.11.06) cisa=1769 (v2026.11.06))

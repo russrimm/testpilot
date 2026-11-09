@@ -6,4 +6,11 @@ export interface UpstreamCall {
   status: number | "error";
 }
 
-export const hooks: { upstream?: (call: UpstreamCall) => void } = {};
+export interface McpCall {
+  tool: string;
+  ms: number;
+  ok: boolean;
+  transport: "http" | "stdio";
+}
+
+export const hooks: { upstream?: (call: UpstreamCall) => void; mcp?: (call: McpCall) => void } = {};

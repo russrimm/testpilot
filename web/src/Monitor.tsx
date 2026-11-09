@@ -289,6 +289,23 @@ export function Monitor() {
       </div>
 
       <section className="panel">
+        <h3>MCP server <span className="muted">(live-data tools served at <code>/mcp</code> and over stdio)</span></h3>
+        {m.mcp.calls === 0 ? <p className="muted">No MCP calls in this window. Point any MCP client (VS Code, Copilot Studio, another agent) at <code>/mcp</code>; see docs/mcp.md.</p> : (
+          <>
+            <p className="muted">{m.mcp.calls} calls ({m.mcp.http} HTTP, {m.mcp.stdio} stdio) · <Status tone={m.mcp.errors ? "warn" : "good"} label={`${m.mcp.errors} returned an error`} /></p>
+            <table>
+              <thead><tr><th>MCP tool</th><th>Calls</th><th>Errors</th><th>p95</th></tr></thead>
+              <tbody>
+                {m.mcp.tools.map((x) => (
+                  <tr key={x.tool}><td><code>{x.tool}</code></td><td>{x.calls}</td><td><Status tone={x.errors ? "warn" : "good"} label={String(x.errors)} /></td><td>{ms(x.p95Ms)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+      </section>
+
+      <section className="panel">
         <h3>Recent turns <span className="muted">(newest first, last 25)</span></h3>
         {m.recent.length === 0 ? <p className="muted">No turns in this window.</p> : (
           <>

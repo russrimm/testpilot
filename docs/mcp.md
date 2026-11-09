@@ -1,0 +1,115 @@
+# MCP server: the live-data tools for any agent
+
+Bropilot's 16 live-data tools are available as a [Model Context Protocol](https://modelcontextprotocol.io) server. Any MCP
+client can call them: VS Code, a Copilot SDK agent, Copilot Studio, or your own code. The MCP tool list is generated from
+the same definitions the built-in agents use (`dataTools` in `server/agents.ts`), so it cannot drift from what the agents
+call.
+
+This is the fix for the biggest accuracy gap in this project. Copilot Studio agents only have web search, so they
+answered 38 earthquakes where USGS counted 158 (see [proof.md](proof.md#scope-and-limits)). With these tools behind an MCP
+endpoint, a Studio agent can call the exact same typed functions.
+
+## Three ways to run it
+
+| Mode | Command | Use for |
+|---|---|---|
+| Inside the app | `npm start`, then `POST http://127.0.0.1:3001/mcp` | Local clients next to the app. Calls show on the **Monitoring** tab and in `/metrics`. |
+| stdio | `npm run mcp` | Editors and desktop MCP clients that launch a subprocess. |
+| MCP-only HTTP | `npm run mcp:http` (port 3002) or the [Dockerfile](../Dockerfile) | Hosting. Serves only `/mcp` and `/healthz`: no chat API, no UI, no Copilot sign-in. |
+
+The HTTP endpoint is Streamable HTTP and stateless (a fresh server per request), so it scales horizontally and survives
+restarts.
+
+### VS Code (stdio)
+
+```json
+{ "servers": { "bropilot": { "command": "npx", "args": ["tsx", "server/mcp-stdio.ts"] } } }
+```
+
+### A Copilot SDK agent
+
+```ts
+const session = await client.createSession({
+  mcpServers: { bropilot: { type: "http", url: "http://127.0.0.1:3001/mcp", tools: ["*"] } },
+  onPermissionRequest,
+});
+```
+
+`npm run mcp:test` does exactly this with a real session: it asks for the newest CISA KEV additions, the agent calls
+`bropilot-get_cisa_kev` over MCP, and the answer contains the live newest entry.
+
+## Tools
+
+All tools are read-only (`readOnlyHint`) and call public APIs; none needs a key.
+
+| Tool | Source |
+|---|---|
+| `geocode_location` | Open-Meteo geocoding |
+| `get_active_alerts`, `get_hourly_forecast` | NOAA National Weather Service |
+| `get_recent_earthquakes` | USGS earthquake catalog |
+| `get_latest_prices`, `get_price_history`, `get_zonal_load` | NYISO |
+| `get_renewable_forecast` | Open-Meteo |
+| `list_issues`, `get_issue`, `search_issues` | GitHub |
+| `get_msrc_release`, `get_cisa_kev`, `get_epss`, `lookup_cve`, `prioritize_patches` | Microsoft MSRC, CISA, FIRST.org, NVD |
+
+A tool that hits an upstream error returns `isError: true` with a JSON error message, so a client can tell failure from an
+empty result.
+
+## Security
+
+- **Without `MCP_API_KEY`** the endpoint accepts only loopback `Host` and `Origin` values (HTTP 403 otherwise). That also
+  blocks DNS-rebinding attacks from web pages.
+- **With `MCP_API_KEY`** every request needs `Authorization: Bearer <key>` (constant-time comparison, HTTP 401 otherwise).
+  Always set it before the endpoint is reachable from another machine.
+- `npm run mcp:http` **refuses to start** on any non-loopback `HOST` without a key.
+- Generate a key with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` and keep it out of git
+  (`.env` is ignored).
+- The tools are read-only calls to public APIs, but a public endpoint still lets callers consume your outbound rate limits
+  (GitHub allows 60 unauthenticated requests per hour, NVD 5 per 30 seconds). Keep the key private.
+
+## Monitoring
+
+Every tool call over HTTP is recorded in the in-app server: the **Monitoring** tab has an **MCP server** panel (calls per
+tool, errors, p95), and `/metrics` exports `bropilot_mcp_calls_total{tool,transport,status}`. The stdio and MCP-only
+servers are separate processes and do not write to the dashboard.
+
+![MCP panel on the Monitoring tab](monitoring/dashboard-mcp.png)
+
+(The two flagged errors in the screenshot are deliberate: `mcp:test` sends an invalid CVE to `get_epss` to prove errors are
+reported.)
+
+## Verify it
+
+```bash
+npm start            # terminal 1
+npm run mcp:test     # terminal 2: 16 checks against live data
+```
+
+It checks the tool list against the agents, a live call against the tool called directly, a USGS count against USGS's own
+count, auth (401/403, key accepted, refusing to bind 0.0.0.0 without a key), stdio, a real Copilot SDK agent that only
+has MCP tools, and the monitoring counters.
+
+## Connecting Copilot Studio (not done by this repo)
+
+Copilot Studio can only call a **public HTTPS** MCP endpoint, so the server has to be hosted first. This repo does not
+deploy anything for you, because that creates a billable, internet-facing resource. The steps:
+
+1. **Host it.** Either of these:
+   - *Azure Container Apps* (scale to zero keeps an idle server at about $0 on the consumption plan; check current
+     [pricing](https://azure.microsoft.com/pricing/details/container-apps/)):
+     ```bash
+     az containerapp up --name bropilot-mcp --resource-group <rg> --location <region> --source . \
+       --ingress external --target-port 3002 --env-vars MCP_API_KEY=<key>
+     az containerapp update --name bropilot-mcp --resource-group <rg> --min-replicas 0 --max-replicas 2
+     ```
+     Prefer `--secrets` plus `secretref:` for the key in anything beyond a demo.
+   - *A dev tunnel for a quick, temporary demo:* `npm run mcp:http`, then `devtunnel host -p 3002 --allow-anonymous`.
+     Stop it afterward; the tunnel is public while it runs.
+2. **Add it to a Studio agent.** Agent, then **Tools**, **Add a tool**, **New tool**, **Model Context Protocol**. Enter
+   `https://<host>/mcp`, choose **API key** authentication, header name `Authorization`, value `Bearer <key>`. (Menu names
+   change between Studio releases.)
+3. **Tell the agent to use the tools.** In its instructions, name the tools (for example "use `prioritize_patches` for patch
+   questions") so it prefers them over web search.
+
+Cost note: Studio bills each tool call an agent makes as an agent action. See [cost.md](cost.md) for the published rates
+and the gotchas; hosting adds the Container Apps charge (or nothing for a tunnel).

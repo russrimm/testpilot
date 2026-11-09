@@ -18,7 +18,7 @@ console.log(`agents: ${agents.length}`);
 if (agents.length !== cases.length) throw new Error(`expected ${cases.length} agents, got ${agents.length}`);
 
 let failed = false;
-const metricsBefore = ((await (await fetch(`${base}/api/metrics?window=15m`)).json()) as any).totals;
+const metricsBefore = ((await (await fetch(`${base}/api/metrics?window=24h`)).json()) as any).totals;
 for (const c of cases) {
   const res = await fetch(`${base}/api/chat`, {
     method: "POST",
@@ -39,7 +39,7 @@ for (const c of cases) {
 
 // Monitoring pipeline: the turns above must show up in the metrics with real credits, tool stats and source probes.
 const before = metricsBefore;
-const m = (await (await fetch(`${base}/api/metrics?window=15m`)).json()) as any;
+const m = (await (await fetch(`${base}/api/metrics?window=24h`)).json()) as any;
 const checks: [string, boolean, string][] = [
   ["turns recorded", m.totals.turns - before.turns >= cases.length, `${m.totals.turns - before.turns} new turns`],
   ["no failed turns", m.totals.errors - before.errors === 0, `${m.totals.errors - before.errors} new failures`],

@@ -1,7 +1,7 @@
 import { appendFile, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { agents } from "./agents.js";
-import { hooks, type UpstreamCall } from "./hooks.js";
+import { hooks, type McpCall, type UpstreamCall } from "./hooks.js";
 import { nyDate } from "./sources/nyiso.js";
 import type { StreamEvent } from "./sessions.js";
 
@@ -38,6 +38,7 @@ export interface TurnRecord {
 }
 
 interface UpstreamRecord extends UpstreamCall { ts: number }
+interface McpRecord extends McpCall { ts: number }
 interface ProbeResult { ts: number; ok: boolean; ms: number; note?: string; remaining?: number; limit?: number; dataAgeMin?: number }
 
 export interface UpstreamRow {
@@ -148,6 +149,7 @@ export class Telemetry {
   readonly startedAt = Date.now();
   private turns: TurnRecord[] = [];
   private upstream: UpstreamRecord[] = [];
+  private mcp: McpRecord[] = [];
   private active = new Map<string, { agentId: string; runtime: Runtime; since: number }>();
   private probes = new Map<string, ProbeResult[]>();
   private file: string;
@@ -161,6 +163,7 @@ export class Telemetry {
     this.file = join(dataDir, "telemetry.jsonl");
     this.load();
     hooks.upstream = (c) => this.recordUpstream(c);
+    hooks.mcp = (c) => this.recordMcp(c);
   }
 
   private load() {
@@ -174,6 +177,7 @@ export class Telemetry {
         if (r.ts < cutoff) continue;
         if (r.k === "turn") this.turns.push(r.v);
         else if (r.k === "up") this.upstream.push(r.v);
+        else if (r.k === "mcp") this.mcp.push(r.v);
         else continue;
         keep.push(line);
       } catch {
@@ -184,7 +188,7 @@ export class Telemetry {
     writeFileSync(this.file, keep.length ? keep.join("\n") + "\n" : "");
   }
 
-  private persist(k: "turn" | "up", ts: number, v: unknown) {
+  private persist(k: "turn" | "up" | "mcp", ts: number, v: unknown) {
     appendFile(this.file, JSON.stringify({ k, ts, v }) + "\n", () => {});
   }
 
@@ -208,6 +212,13 @@ export class Telemetry {
     this.upstream.push(r);
     if (this.upstream.length > MAX_UPSTREAM) this.upstream.splice(0, this.upstream.length - MAX_UPSTREAM);
     this.persist("up", r.ts, r);
+  }
+
+  private recordMcp(c: McpCall) {
+    const r = { ...c, ts: Date.now() };
+    this.mcp.push(r);
+    if (this.mcp.length > MAX_UPSTREAM) this.mcp.splice(0, this.mcp.length - MAX_UPSTREAM);
+    this.persist("mcp", r.ts, r);
   }
 
   // ---------- probes ----------
@@ -373,6 +384,16 @@ export class Telemetry {
     };
 
     const alerts = this.alerts({ totals, agentRows, upstreamRows, now });
+    const mcpCalls = this.mcp.filter((c) => c.ts >= from);
+    const mcpByTool = new Map<string, McpRecord[]>();
+    for (const c of mcpCalls) mcpByTool.set(c.tool, [...(mcpByTool.get(c.tool) ?? []), c]);
+    const mcp = {
+      calls: mcpCalls.length,
+      errors: mcpCalls.filter((c) => !c.ok).length,
+      http: mcpCalls.filter((c) => c.transport === "http").length,
+      stdio: mcpCalls.filter((c) => c.transport === "stdio").length,
+      tools: [...mcpByTool].map(([tool, v]) => ({ tool, calls: v.length, errors: v.filter((c) => !c.ok).length, p95Ms: pct(sortNum(v.map((c) => c.ms)), 95) })).sort((a, b) => b.calls - a.calls),
+    };
     const health: "healthy" | "degraded" | "critical" | "idle" = alerts.some((a) => a.level === "critical") ? "critical" : alerts.some((a) => a.level === "warning") ? "degraded" : turns.length === 0 ? "idle" : "healthy";
 
     return {
@@ -380,7 +401,7 @@ export class Telemetry {
       health, alerts, totals,
       series: series.map((b) => ({ t: b.t, ok: b.ok, error: b.error, aborted: b.aborted, credits: round(b.credits, 3), p95Ms: pct(sortNum(b.durations), 95) })),
       bucketMs: Math.round(bucketMs),
-      agents: agentRows, tools: toolRows, runtimes: runtimeRows, models: modelRows, upstream: upstreamRows, recent,
+      agents: agentRows, tools: toolRows, runtimes: runtimeRows, models: modelRows, upstream: upstreamRows, mcp, recent,
       copilot: this.copilotState ?? null,
       active: [...this.active.values()],
     };
@@ -461,6 +482,8 @@ export class Telemetry {
       [{ type: "cache_read" }, mine.reduce((a, t) => a + t.cacheReadTokens, 0)],
     ]);
     const m = this.metrics(3_600_000);
+    metric("bropilot_mcp_calls_total", "Tool calls served by the MCP endpoint.", "counter",
+      [...group(this.mcp.filter((c) => c.ts >= this.startedAt), (c) => `${c.tool}|${c.transport}|${c.ok ? "ok" : "error"}`)].map(([k, v]): Row => { const [tool, transport, status] = k.split("|"); return [{ tool, transport, status }, v.length]; }));
     metric("bropilot_upstream_up", "1 if the data source is up (last probe succeeded and was fast), else 0.", "gauge", m.upstream.map((u): Row => [{ source: u.id }, u.status === "up" ? 1 : 0]));
     metric("bropilot_upstream_probe_ms", "Last probe latency in milliseconds.", "gauge", m.upstream.filter((u) => u.lastMs !== null).map((u): Row => [{ source: u.id }, u.lastMs as number]));
     metric("bropilot_health", "Overall health: 0 healthy or idle, 1 degraded, 2 critical.", "gauge", [[{}, m.health === "critical" ? 2 : m.health === "degraded" ? 1 : 0]]);

@@ -1,0 +1,12 @@
+node_modules
+web/dist
+copilot-studio
+data
+docs
+scripts
+.git
+.env
+.msal-cache.json
+.agents
+.impeccable
+*.log

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { hooks } from "../server/hooks.js";
 import { Telemetry, type TurnRecord } from "../server/telemetry.js";
 
 const dirs: string[] = [];
@@ -157,6 +158,21 @@ const tests: [string, () => void][] = [
     assert.match(text, /bropilot_ai_credits_total\{agent="seismicity-monitor",model="claude-sonnet-5.5"\} 3/);
     assert.match(text, /bropilot_tool_calls_total\{tool="get_recent_earthquakes",status="ok"\} 1/);
     for (const line of text.trim().split("\n")) assert.ok(line.startsWith("#") || /^[a-z0-9_]+(\{[^}]*\})? -?[\d.]+$/.test(line), `bad line: ${line}`);
+  }],
+  ["MCP calls are aggregated per tool, persisted and exported", async () => {
+    const { dir, t } = fresh();
+    hooks.mcp!({ tool: "get_cisa_kev", ms: 100, ok: true, transport: "http" });
+    hooks.mcp!({ tool: "get_cisa_kev", ms: 300, ok: false, transport: "stdio" });
+    hooks.mcp!({ tool: "get_epss", ms: 50, ok: true, transport: "http" });
+    const m = t.metrics(HOUR).mcp;
+    assert.equal(m.calls, 3);
+    assert.equal(m.errors, 1);
+    assert.equal(m.http, 2);
+    assert.equal(m.stdio, 1);
+    assert.deepEqual(m.tools.map((x) => [x.tool, x.calls, x.errors]), [["get_cisa_kev", 2, 1], ["get_epss", 1, 0]]);
+    assert.match(t.prometheus(), /bropilot_mcp_calls_total\{tool="get_cisa_kev",transport="stdio",status="error"\} 1/);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(new Telemetry(dir).metrics(HOUR).mcp.calls, 3);
   }],
 ];
 

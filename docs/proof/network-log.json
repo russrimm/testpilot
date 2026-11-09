@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-09T05:21:27.577Z",
+  "generatedAt": "2026-11-09T05:41:05.458Z",
   "requests": [
     {
       "tool": "geocode_location",
@@ -7,23 +7,23 @@
       "url": "https://geocoding-api.open-meteo.com/v1/search?name=Midland&count=10&language=en&format=json",
       "status": 200,
       "bytes": 3769,
-      "ms": 523
+      "ms": 541
     },
     {
       "tool": "get_renewable_forecast",
       "method": "GET",
       "url": "https://api.open-meteo.com/v1/forecast?latitude=33.44838&longitude=-112.07404&hourly=temperature_2m,cloud_cover,shortwave_radiation,wind_speed_100m,wind_gusts_10m&wind_speed_unit=ms&forecast_days=5&timezone=auto",
       "status": 200,
-      "bytes": 5367,
-      "ms": 682
+      "bytes": 5364,
+      "ms": 228
     },
     {
       "tool": "get_latest_prices",
       "method": "GET",
       "url": "http://mis.nyiso.com/public/csv/realtime/20261109realtime_zone.csv",
       "status": 200,
-      "bytes": 11345,
-      "ms": 290
+      "bytes": 14561,
+      "ms": 342
     },
     {
       "tool": "get_price_history",
@@ -31,15 +31,15 @@
       "url": "http://mis.nyiso.com/public/csv/realtime/20261108realtime_zone.csv",
       "status": 200,
       "bytes": 234339,
-      "ms": 124
+      "ms": 130
     },
     {
       "tool": "get_zonal_load",
       "method": "GET",
       "url": "http://mis.nyiso.com/public/csv/pal/20261109pal.csv",
       "status": 200,
-      "bytes": 1216,
-      "ms": 98
+      "bytes": 3545,
+      "ms": 45
     },
     {
       "tool": "get_active_alerts",
@@ -47,7 +47,7 @@
       "url": "https://api.weather.gov/alerts/active?point=31.9973,-102.0779",
       "status": 200,
       "bytes": 234,
-      "ms": 342
+      "ms": 289
     },
     {
       "tool": "get_hourly_forecast",
@@ -55,7 +55,7 @@
       "url": "https://api.weather.gov/points/31.9973,-102.0779",
       "status": 200,
       "bytes": 3930,
-      "ms": 46
+      "ms": 165
     },
     {
       "tool": "get_hourly_forecast",
@@ -63,15 +63,15 @@
       "url": "https://api.weather.gov/gridpoints/MAF/123,133/forecast/hourly",
       "status": 200,
       "bytes": 162329,
-      "ms": 43
+      "ms": 67
     },
     {
       "tool": "get_recent_earthquakes",
       "method": "GET",
-      "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2026-10-10T05%3A21%3A19.233Z&minmagnitude=2&orderby=time&limit=500&minlatitude=30.5&maxlatitude=33.5&minlongitude=-105&maxlongitude=-100",
+      "url": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=2026-10-10T05%3A40%3A57.340Z&minmagnitude=2&orderby=time&limit=500&minlatitude=30.5&maxlatitude=33.5&minlongitude=-105&maxlongitude=-100",
       "status": 200,
       "bytes": 111588,
-      "ms": 290
+      "ms": 317
     },
     {
       "tool": "list_issues",
@@ -79,7 +79,7 @@
       "url": "https://api.github.com/repos/github/copilot-sdk/issues?state=open&per_page=100&sort=created&direction=desc",
       "status": 200,
       "bytes": 585395,
-      "ms": 46
+      "ms": 45
     },
     {
       "tool": "get_issue",
@@ -87,7 +87,7 @@
       "url": "https://api.github.com/repos/github/copilot-sdk/issues/2911/comments?per_page=10",
       "status": 200,
       "bytes": 2,
-      "ms": 113
+      "ms": 115
     },
     {
       "tool": "get_issue",
@@ -95,7 +95,7 @@
       "url": "https://api.github.com/repos/github/copilot-sdk/issues/2911",
       "status": 200,
       "bytes": 4060,
-      "ms": 160
+      "ms": 163
     },
     {
       "tool": "search_issues",
@@ -103,7 +103,7 @@
       "url": "https://api.github.com/search/issues?q=repo%3Agithub%2Fcopilot-sdk%20is%3Aissue%20is%3Aopen&per_page=3&sort=updated&order=desc",
       "status": 200,
       "bytes": 17900,
-      "ms": 221
+      "ms": 270
     },
     {
       "tool": "get_msrc_release",
@@ -111,7 +111,7 @@
       "url": "https://api.msrc.microsoft.com/cvrf/v3.0/updates",
       "status": 200,
       "bytes": 51611,
-      "ms": 484
+      "ms": 629
     },
     {
       "tool": "get_msrc_release",
@@ -119,7 +119,7 @@
       "url": "https://api.msrc.microsoft.com/cvrf/v3.0/cvrf/2026-Nov",
       "status": 200,
       "bytes": 197595,
-      "ms": 444
+      "ms": 379
     },
     {
       "tool": "get_cisa_kev",
@@ -127,7 +127,7 @@
       "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
       "status": 200,
       "bytes": 1832349,
-      "ms": 292
+      "ms": 279
     },
     {
       "tool": "get_epss",
@@ -135,7 +135,7 @@
       "url": "https://api.first.org/data/v1/epss?cve=CVE-2024-3400,CVE-2023-4966",
       "status": 200,
       "bytes": 294,
-      "ms": 69
+      "ms": 58
     },
     {
       "tool": "lookup_cve",
@@ -143,7 +143,7 @@
       "url": "https://api.first.org/data/v1/epss?cve=CVE-2024-3400",
       "status": 200,
       "bytes": 202,
-      "ms": 18
+      "ms": 16
     },
     {
       "tool": "lookup_cve",
@@ -151,7 +151,7 @@
       "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2024-3400",
       "status": 200,
       "bytes": 14101,
-      "ms": 271
+      "ms": 290
     },
     {
       "tool": "lookup_cve",
@@ -159,7 +159,7 @@
       "url": "https://api.msrc.microsoft.com/cvrf/v3.0/cvrf/2026-Oct",
       "status": 200,
       "bytes": 30363526,
-      "ms": 3834
+      "ms": 3295
     },
     {
       "tool": "prioritize_patches",
@@ -167,7 +167,7 @@
       "url": "https://api.first.org/data/v1/epss?cve=CVE-2026-96951,CVE-2025-68686,CVE-2019-6693,CVE-2025-24472,CVE-2024-55591,CVE-2024-21762,CVE-2023-27997,CVE-2022-41328,CVE-2022-42475,CVE-2018-13374,CVE-2018-13382,CVE-2018-13383,CVE-2021-44168,CVE-2019-5591,CVE-2020-12812,CVE-2018-13379,CVE-2026-108398,CVE-2026-100202,CVE-2026-100219,CVE-2026-100222,CVE-2026-102210,CVE-2026-105010,CVE-2026-105016,CVE-2026-69634,CVE-2026-69639,CVE-2026-69705,CVE-2026-69883,CVE-2026-69886,CVE-2026-70024,CVE-2026-70096,CVE-2026-70147,CVE-2026-70153,CVE-2026-70157,CVE-2026-83517,CVE-2026-83519,CVE-2026-83578,CVE-2026-83693,CVE-2026-83748,CVE-2026-83770,CVE-2026-83780,CVE-2026-83782,CVE-2026-83869,CVE-2026-83910,CVE-2026-83935,CVE-2026-84015,CVE-2026-85792,CVE-2026-85806,CVE-2026-85809,CVE-2026-85814,CVE-2026-85928",
       "status": 200,
       "bytes": 4766,
-      "ms": 167
+      "ms": 19
     },
     {
       "tool": "prioritize_patches",
@@ -175,7 +175,7 @@
       "url": "https://api.first.org/data/v1/epss?cve=CVE-2026-88102,CVE-2026-96096,CVE-2026-96113,CVE-2026-96219,CVE-2026-96320,CVE-2026-96864,CVE-2026-96909,CVE-2026-96924,CVE-2026-96934,CVE-2026-97805,CVE-2026-97814,CVE-2026-97815,CVE-2026-97816,CVE-2026-96252,CVE-2026-105008,CVE-2026-85818,CVE-2026-100220,CVE-2026-102203,CVE-2026-102214,CVE-2026-102217,CVE-2026-102225,CVE-2026-102869,CVE-2026-103575,CVE-2026-105007,CVE-2026-105733,CVE-2026-108400,CVE-2026-108458,CVE-2026-108467,CVE-2026-69326,CVE-2026-69521,CVE-2026-69918,CVE-2026-69945,CVE-2026-69985,CVE-2026-70007,CVE-2026-70035,CVE-2026-70068,CVE-2026-70069,CVE-2026-70089,CVE-2026-70149,CVE-2026-70158,CVE-2026-70167,CVE-2026-70174,CVE-2026-70185,CVE-2026-70210,CVE-2026-70250,CVE-2026-70258,CVE-2026-70262,CVE-2026-70275,CVE-2026-70580,CVE-2026-77496",
       "status": 200,
       "bytes": 4774,
-      "ms": 17
+      "ms": 19
     },
     {
       "tool": "prioritize_patches",
@@ -183,7 +183,7 @@
       "url": "https://api.first.org/data/v1/epss?cve=CVE-2026-83520,CVE-2026-83642,CVE-2026-83643,CVE-2026-83688,CVE-2026-83716,CVE-2026-83725,CVE-2026-83728,CVE-2026-83759,CVE-2026-83771,CVE-2026-83777,CVE-2026-83778,CVE-2026-83784,CVE-2026-83789,CVE-2026-83797,CVE-2026-83851,CVE-2026-83862,CVE-2026-83874,CVE-2026-83889,CVE-2026-83923,CVE-2026-83928,CVE-2026-83929,CVE-2026-83934,CVE-2026-85339,CVE-2026-85363,CVE-2026-85817,CVE-2026-85903,CVE-2026-85905,CVE-2026-85931,CVE-2026-85936,CVE-2026-88112,CVE-2026-88114,CVE-2026-88115,CVE-2026-88116,CVE-2026-88136,CVE-2026-88142,CVE-2026-88157,CVE-2026-88159,CVE-2026-88165,CVE-2026-88219,CVE-2026-96224,CVE-2026-96913,CVE-2026-96914,CVE-2026-96917,CVE-2026-96952,CVE-2026-83845,CVE-2026-85369,CVE-2026-100218,CVE-2026-108457,CVE-2026-108460,CVE-2026-69802",
       "status": 200,
       "bytes": 4764,
-      "ms": 19
+      "ms": 17
     },
     {
       "tool": "prioritize_patches",
@@ -191,23 +191,23 @@
       "url": "https://api.first.org/data/v1/epss?cve=CVE-2026-69830,CVE-2026-69913,CVE-2026-70013,CVE-2026-70038,CVE-2026-70062,CVE-2026-70111,CVE-2026-70127,CVE-2026-70187,CVE-2026-70229,CVE-2026-83522,CVE-2026-83674,CVE-2026-83914,CVE-2026-84012,CVE-2026-85371,CVE-2026-85799,CVE-2026-85926,CVE-2026-88117,CVE-2026-88119,CVE-2026-88120,CVE-2026-88171,CVE-2026-88173,CVE-2026-88174,CVE-2026-69363,CVE-2026-83838,CVE-2026-88121,CVE-2026-96844,CVE-2026-100215,CVE-2026-100217,CVE-2026-102202,CVE-2026-102205,CVE-2026-102215,CVE-2026-102216,CVE-2026-102218,CVE-2026-102220,CVE-2026-102227,CVE-2026-103553,CVE-2026-103568,CVE-2026-105003,CVE-2026-105004,CVE-2026-108133,CVE-2026-108136,CVE-2026-49785,CVE-2026-68836,CVE-2026-69354,CVE-2026-69471,CVE-2026-69633,CVE-2026-69650,CVE-2026-69798,CVE-2026-69850,CVE-2026-69867",
       "status": 200,
       "bytes": 4776,
-      "ms": 17
+      "ms": 18
     },
     {
       "tool": "independent-check",
       "method": "GET",
-      "url": "https://earthquake.usgs.gov/fdsnws/event/1/count?minlatitude=30.5&maxlatitude=33.5&minlongitude=-105&maxlongitude=-100&minmagnitude=2&starttime=2026-10-10T05%3A21%3A19.233Z&endtime=2026-11-09T05%3A21%3A19.524Z",
+      "url": "https://earthquake.usgs.gov/fdsnws/event/1/count?minlatitude=30.5&maxlatitude=33.5&minlongitude=-105&maxlongitude=-100&minmagnitude=2&starttime=2026-10-10T05%3A40%3A57.340Z&endtime=2026-11-09T05%3A40%3A57.658Z",
       "status": 200,
       "bytes": 3,
-      "ms": 204
+      "ms": 239
     },
     {
       "tool": "independent-check",
       "method": "GET",
       "url": "http://mis.nyiso.com/public/csv/realtime/20261109realtime_zone.csv",
       "status": 200,
-      "bytes": 11345,
-      "ms": 122
+      "bytes": 14561,
+      "ms": 296
     },
     {
       "tool": "independent-check",
@@ -215,7 +215,7 @@
       "url": "https://api.github.com/repos/github/copilot-sdk/issues?per_page=30&state=open",
       "status": 200,
       "bytes": 185422,
-      "ms": 464
+      "ms": 447
     },
     {
       "tool": "independent-check",
@@ -223,7 +223,7 @@
       "url": "https://api.weather.gov/points/31.9973,-102.0779",
       "status": 200,
       "bytes": 3930,
-      "ms": 129
+      "ms": 206
     }
   ],
   "checks": [
@@ -235,12 +235,12 @@
     {
       "name": "NYISO price interval is recent and not in the future",
       "ok": true,
-      "detail": "interval=11/09/2026 00:20:00 age=1 min"
+      "detail": "interval=11/09/2026 00:40:00 age=1 min"
     },
     {
       "name": "NYISO N.Y.C. price equals the raw CSV row",
       "ok": true,
-      "detail": "tool=28.05 csv=28.05"
+      "detail": "tool=27.77 csv=27.77"
     },
     {
       "name": "GitHub newest open issue equals the tool's newest",

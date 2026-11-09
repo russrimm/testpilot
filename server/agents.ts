@@ -117,4 +117,7 @@ export const zeroDayTriage: AgentDefinition = {
 
 export const agents: AgentDefinition[] = [githubTriage, fieldWeatherAdvisor, seismicityMonitor, gridMarketAnalyst, renewableForecaster, zeroDayTriage];
 
+/** Every distinct data tool the agents use (deduplicated by name). The MCP server exposes exactly these. */
+export const dataTools = [...new Map(agents.flatMap((a) => a.tools).map((t) => [t.name, t])).values()];
+
 export const getAgent = (id: string) => agents.find((a) => a.id === id);

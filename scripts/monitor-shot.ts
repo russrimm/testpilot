@@ -26,6 +26,9 @@ await page.evaluate((s) => {
 }, stamp);
 
 await page.screenshot({ path: join(OUT, "dashboard-top.png") });
+await page.locator(".panel", { hasText: "MCP server" }).first().scrollIntoViewIfNeeded();
+await page.waitForTimeout(500);
+await page.screenshot({ path: join(OUT, "dashboard-mcp.png") });
 await page.locator(".mon").evaluate((el) => el.scrollTo(0, el.scrollHeight));
 await page.waitForTimeout(500);
 await page.screenshot({ path: join(OUT, "dashboard-bottom.png") });
