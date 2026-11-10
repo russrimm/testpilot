@@ -108,13 +108,20 @@ export class StudioRuntime {
     const agent = getAgent(agentId);
     if (!agent) throw new Error(`Unknown agent: ${agentId}`);
     if (agent.studio === false) throw new Error(`${agent.name} has no Copilot Studio deployment. It orchestrates the other agents in the Copilot SDK runtime.`);
+    await this.chatBySchema(conversationId, agentId, studioSchemaName(agent.name), message, emit, signal);
+  }
+
+  /** Chats with any published Copilot Studio agent by schema name, including modern (GitHub Copilot harness) agents. */
+  async chatBySchema(conversationId: string, agentId: string, schemaName: string, message: string, emit: (e: StreamEvent) => void, signal: AbortSignal) {
+    const config = this.config;
+    if (!config) throw new Error("Copilot Studio is not configured.");
 
     let convo = this.conversations.get(conversationId);
     if (convo && convo.agentId !== agentId) convo = undefined;
     if (convo?.busy) throw new Error("This conversation is still processing a previous message.");
     const token = await this.token(config);
     // The token is short-lived, so the client is rebuilt each turn while the conversation id is retained.
-    const settings = new ConnectionSettings({ environmentId: config.environmentId, schemaName: studioSchemaName(agent.name) });
+    const settings = new ConnectionSettings({ environmentId: config.environmentId, schemaName });
     const client = new CopilotStudioClient(settings, token);
     if (!convo) {
       convo = { client, agentId, busy: false };

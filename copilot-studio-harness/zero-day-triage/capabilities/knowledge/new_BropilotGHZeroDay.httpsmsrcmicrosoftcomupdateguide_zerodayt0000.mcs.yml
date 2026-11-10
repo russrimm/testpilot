@@ -1,0 +1,7 @@
+mcs.metadata:
+  componentName: "https://msrc.microsoft.com/update-guide"
+  description: "Authoritative public source for the Zero-Day Triage agent: Which vulnerabilities to patch first, from live exploit data. Searches information found on https://msrc.microsoft.com/update-guide"
+kind: KnowledgeSourceConfiguration
+source:
+  kind: WebsiteKnowledgeSource
+  siteUrl: "https://msrc.microsoft.com/update-guide"

@@ -72,3 +72,41 @@ export function harnessInstructionsFor(h: HarnessAgent): string {
   if (!source) throw new Error(`Unknown source agent ${h.sourceId}`);
   return `${source.prompt} ${LIVE_DATA_RULES}\n\n${harnessLayer(h)}`;
 }
+
+/**
+ * Modern Copilot Studio agents (GitHub Copilot harness, authoring model CliCopilot). Same three specialists, deployed
+ * with `pac copilot init --authoring-mode cli-copilot`. Display names are at most 30 characters.
+ */
+export const studioGhAgents = [
+  { sourceId: "zero-day-triage", dir: "zero-day-triage", displayName: "Bropilot GH Zero-Day" },
+  { sourceId: "field-weather-advisor", dir: "field-weather-advisor", displayName: "Bropilot GH Field Weather" },
+  { sourceId: "seismicity-monitor", dir: "seismicity-monitor", displayName: "Bropilot GH Seismicity" },
+] as const;
+
+const verifyEndpoints: Record<string, string[]> = {
+  "zero-day-triage": [
+    "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+    "https://api.first.org/data/v1/epss?cve=CVE-YYYY-NNNN",
+    "https://api.msrc.microsoft.com/cvrf/v3.0/updates",
+  ],
+  "field-weather-advisor": ["https://api.weather.gov/alerts/active?point=LAT,LON", "https://api.weather.gov/points/LAT,LON"],
+  "seismicity-monitor": [
+    "https://earthquake.usgs.gov/fdsnws/event/1/count?minmagnitude=2&starttime=YYYY-MM-DD&minlatitude=..&maxlatitude=..&minlongitude=..&maxlongitude=..",
+    "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&orderby=magnitude&limit=1&minmagnitude=2&starttime=YYYY-MM-DD",
+  ],
+};
+
+/** Instructions for the Copilot Studio GitHub Copilot harness version (no braces: Copilot Studio parses them as Power Fx). */
+export function studioGhInstructionsFor(sourceId: string): string {
+  const source = getAgent(sourceId);
+  if (!source) throw new Error(`Unknown source agent ${sourceId}`);
+  const layer = [
+    "COPILOT STUDIO GITHUB COPILOT HARNESS RUNTIME",
+    "- You do not have the typed API tools mentioned above, and your sandbox cannot call public APIs directly. Wherever the guidance names a tool, search your knowledge sources instead.",
+    "- Never present a figure you did not find in a knowledge source. If you cannot find current data, say so plainly and do not estimate.",
+    "- Counts and rankings from search results can be incomplete. When you report one, say so, and give the exact source URL the reader can open to verify it. Authoritative API URLs to offer for verification:",
+    ...verifyEndpoints[sourceId].map((u) => `  - ${u}`),
+  ].join("\n");
+  return `${source.prompt} ${LIVE_DATA_RULES}\n\n${layer}`;
+}
+

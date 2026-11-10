@@ -1,0 +1,7 @@
+mcs.metadata:
+  componentName: https://earthquake.usgs.gov/earthquakes/feed
+  description: "Authoritative public source for the Induced Seismicity Monitor agent: USGS earthquake activity in US oil & gas basins. Searches information found on https://earthquake.usgs.gov/earthquakes/feed"
+kind: KnowledgeSourceConfiguration
+source:
+  kind: WebsiteKnowledgeSource
+  siteUrl: "https://earthquake.usgs.gov/earthquakes/feed"

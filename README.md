@@ -20,6 +20,10 @@ Seismicity Monitor) are also deployed as Foundry Prompt agents on the Copilot ha
 with the harness's web tool and shell. Their numbers matched USGS and the SDK agent in live tests. See
 [docs/harness.md](docs/harness.md) (source in `foundry-harness/`, regenerate with `npm run harness:generate`).
 
+**Modern Copilot Studio agents (GitHub Copilot harness):** the same three specialists are also published as modern
+Copilot Studio agents (`authoringModel: CliCopilot`) named *Bropilot GH Zero-Day / Field Weather / Seismicity*, alongside the
+six standard-harness agents. See [docs/studio-harness.md](docs/studio-harness.md) (create with `npm run studio:gh`).
+
 Agents cite sources and data timestamps, and report tool errors instead of guessing. Outputs are informational, not
 operational or financial advice; the weather and seismicity thresholds are general screening rules, not site procedures.
 

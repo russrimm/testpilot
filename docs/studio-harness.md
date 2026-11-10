@@ -1,0 +1,86 @@
+# Modern Copilot Studio agents (GitHub Copilot harness)
+
+Copilot Studio has two agent generations. The six **Bropilot** agents described in [agents.md](agents.md) use the
+**standard harness** (topics, a generative-answers orchestrator). The three agents here use the newer **GitHub Copilot
+harness**: you describe the agent in natural language, and a more capable orchestration runtime (the same technology
+family as GitHub Copilot, run entirely inside Copilot Studio) plans, calls tools, searches knowledge and works in a
+managed sandbox. In the Dataverse model they are `authoringModel: CliCopilot` agents with template `cliagent-1.0.0`.
+
+> The GitHub Copilot harness is a Copilot Studio authoring and orchestration framework, not the GitHub Copilot service.
+> Per Microsoft, customer data is not sent to or processed by the GitHub Copilot service. See
+> [Agents powered by the GitHub Copilot harness](https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/overview).
+
+| Agent | Schema name | Copilot ID | Derived from |
+|---|---|---|---|
+| Bropilot GH Zero-Day | `new_BropilotGHZeroDay` | `09a9ae9d-3266-4ed6-a3ff-6c1a0f2846d5` | Zero-Day Triage |
+| Bropilot GH Field Weather | `new_BropilotGHFieldWeather` | `4e441a5b-e1f6-45c9-a8de-5d44cb707f6b` | Field Operations Weather Advisor |
+| Bropilot GH Seismicity | `new_BropilotGHSeismicity` | `bc3a9acf-1b32-4cc7-8846-90ac0888b660` | Induced Seismicity Monitor |
+
+## Where to find them
+
+Environment **prod11111** (tenant diax88967305.onmicrosoft.com): https://copilotstudio.microsoft.com, switch to prod11111,
+then **Agents**. Look for the three **Bropilot GH ...** names. They sit next to the six standard-harness agents, which have
+no "GH" in their names. `pac copilot list` shows all nine. Each has its own solution (`new_BropilotGH...`) in
+make.powerapps.com. All three are published.
+
+## What is configured
+
+- **Instructions:** the specialist's own prompt, the shared parent prompt (`LIVE_DATA_RULES`), then a harness layer that
+  states the agent has no typed API tools, must not present figures it did not find, and should offer the authoritative
+  API URL so a reader can verify a count. Generated from `server/agents.ts` and `server/harness.ts`.
+- **Knowledge:** public-website sources (the same authoritative sites as the standard agents, limited to two URL path
+  segments as Copilot Studio requires): 4 for Zero-Day, 3 for Field Weather, 2 for Seismicity.
+- **Model:** the service default (`Sonnet46` in the scaffold).
+- No topics (the modern model has none), no connectors, no MCP servers, no skills.
+
+## Create, update, republish
+
+```bash
+npm run studio:gh                  # create missing agents (pac copilot init --authoring-mode cli-copilot), write instructions + knowledge
+npm run studio:gh -- --publish     # also pull, push and publish each agent
+```
+
+Requires `pac` 2.14 or later signed in to the environment and `STUDIO_ENVIRONMENT_ID` in `.env`. Workspaces are in
+`copilot-studio-harness/<agent>/`; pac keeps the cloud link in `.mcs/` (git-ignored, contains connection metadata, never
+print it). To remove an agent: `pac copilot delete --bot <schema name> --confirm`, then delete its solution.
+
+Chat from code with `StudioRuntime.chatBySchema(conversationId, key, schemaName, message, emit, signal)`
+(`server/studio.ts`); it uses the same sign-in as the app's Copilot Studio toggle. The web UI toggle is not extended to
+these agents.
+
+## Proof (live, 2026-11-09)
+
+| Agent | Question | Result | Independent check |
+|---|---|---|---|
+| GH Zero-Day | Newest 3 additions to the CISA KEV catalog | CVE-2026-123218 (IBM Aspera Faspex), CVE-2026-116779 (SignalWire FreeSwitch), CVE-2026-123158 (OpenBSD OpenSSH), all added 2026-11-09, due 2026-11-12; catalog total **1,773** | CISA JSON: version 2026.11.09, **1,773** entries, those three CVEs added 2026-11-09 with due date 2026-11-12 (a fourth same-day entry, GPUStack CVE-2026-102895, was not listed) |
+| GH Field Weather | Alerts and hazards near Midland, TX, next 24 hours | No active warnings; fog overnight to about 10 am Tuesday; winds 5 to 8 mph; low 53 F, high 69 F | NWS `alerts/active?point=` returned **0** alerts; the Foundry harness agent and the SDK agent reported the same fog and winds |
+| GH Seismicity | M2+ count in the Permian Basin, last 30 days | **Declined to give a number**: its search results did not scope to the basin, so it provided the exact USGS count and query URLs instead | USGS's count was 162 for the same period (see [harness.md](harness.md)). The agent did not guess |
+
+The seismicity result is the point of the "report only what you found" rule: the standard Studio agent answered **38**
+for the same question earlier in this project (USGS: 158); this agent refused rather than miss.
+
+## How it compares
+
+| | Standard Studio (6 agents) | **GitHub Copilot harness** (these 3) | Foundry harness ([harness.md](harness.md)) | Copilot SDK app |
+|---|---|---|---|---|
+| Live API calls | no (web search) | **no** (knowledge search; sandbox cannot call APIs) | **yes** (web + shell) | yes (typed tools) |
+| Seismicity count accuracy | wrong (38 vs 158) | none given, never wrong | exact (162 = 162) | exact |
+| Authoring | topics + generative answers | natural language, skills, memory, connected agents | azd, azure.yaml | TypeScript |
+| Where users reach it | Teams, M365, web | Teams, M365, web | Foundry, A2A | this app |
+
+## Gotchas
+
+- **Billing.** Agents on this harness use **usage-based billing in Copilot Credits** (Microsoft's overview notes that
+  using, building, testing and evaluating can all consume credits). This environment has no billing policy or credit
+  pack on record (see [cost.md](cost.md)), yet the agents ran; how usage is metered here was **not verified**. Cost per
+  turn was **not measured**. Check the Power Platform admin center's billing and capacity pages before sharing widely.
+- **Live data is still the gap.** Knowledge search finds current pages sometimes (the KEV answer was exact) and nothing
+  other times (seismicity). For reliable numbers, give the agent a tool: add the Bropilot [MCP server](mcp.md) (needs a
+  public HTTPS host) or a connector. The harness supports MCP, connectors, skills and connected agents.
+- **Latency.** The three test answers took 52 to 62 seconds, versus about 10 seconds for the SDK agents.
+- **One-way choice.** An agent chooses its harness at creation; agents cannot move between the standard and GitHub
+  Copilot harnesses.
+- **Not yet supported on this harness:** Azure AI Search knowledge, SharePoint and WhatsApp channels, Dynamics 365 Contact
+  Center, computer use (planned).
+- **pac rewrites the settings file** on the first pull (the instructions become a block scalar); `scripts/studio-harness.ts`
+  handles both shapes.

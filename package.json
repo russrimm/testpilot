@@ -19,6 +19,7 @@
     "mcp:http": "tsx --env-file-if-exists=.env server/mcp-http.ts",
     "mcp:test": "tsx scripts/mcp-test.ts",
     "harness:generate": "tsx scripts/harness.ts",
+    "studio:gh": "tsx --env-file-if-exists=.env scripts/studio-harness.ts",
     "cost": "tsx scripts/cost.ts",
     "studio:generate": "tsx scripts/studio.ts",
     "studio:deploy": "tsx scripts/studio.ts --deploy",
