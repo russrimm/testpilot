@@ -42,6 +42,8 @@ Selecting a card chats with that exact agent. Each agent keeps its own conversat
 scripts use, so a card only exists when that agent is deployed. Foundry chat runs zd ai agent invoke in
 oundry-harness/ (azd 1.37 or later; set AZD_PATH to override) and replies arrive whole.
 
+**Compare tab and cost.** Every reply in the chat shows its time, tool steps and cost, and each cost carries a label: **Measured** (service-reported), **Calculated** (reported tokens x a published price), **Estimated** (rate card; not a bill) or **Unknown**. The **Compare** tab asks all of an agent's platforms the same question at once, checks each answer against the public source (USGS, CISA, NWS), and shows a scorecard plus a capability matrix. Results of a 3-run benchmark, the cost basis per platform and the cautions are in [docs/platform-comparison.md](docs/platform-comparison.md); rerun with `npm run compare`.
+
 **Documentation:** [docs/agents.md](docs/agents.md) shows each agent's prompt hierarchy (platform → shared parent prompt →
 original prompt → tools → deployment → user prompt) and both of its deployments, with the verbatim prompts. It is generated
 from the code by `npm run docs`, so rerun it after changing a prompt or redeploying.

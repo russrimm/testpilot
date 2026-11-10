@@ -37,8 +37,10 @@ for (const c of cases) {
   const toolErrors = toolResults.filter((e) => !e.success || /^\{"error"/.test(e.result)).map((e) => e.result.slice(0, 120));
   const reply = events.filter((e) => e.type === "delta").map((e) => e.text).join("");
   const errors = events.filter((e) => e.type === "error").map((e) => e.message);
-  const ok = tools.includes(c.expectTool) && toolErrors.length === 0 && reply.length > 80 && events.at(-1)?.type === "done" && errors.length === 0;
-  console.log(`${ok ? "PASS" : "FAIL"} ${c.agentId} tools=[${tools.join(",")}] replyChars=${reply.length}`, [...errors, ...toolErrors]);
+  const stats = events.find((e) => e.type === "stats")?.stats;
+  const statsOk = stats?.runtime === "sdk" && stats.cost.basis === "measured" && stats.cost.usd > 0 && stats.totalMs > 0;
+  const ok = tools.includes(c.expectTool) && toolErrors.length === 0 && reply.length > 80 && events.some((e) => e.type === "done") && errors.length === 0 && statsOk;
+  console.log(`${ok ? "PASS" : "FAIL"} ${c.agentId} tools=[${tools.join(",")}] replyChars=${reply.length} cost=${stats ? `$${stats.cost.usd} ${stats.cost.basis}` : "missing"}`, [...errors, ...toolErrors]);
   if (!ok) failed = true;
 }
 

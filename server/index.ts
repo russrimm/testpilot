@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import { agents, getAgent } from "./agents.js";
+import { compareQuestion, hasCheck, verdictFor } from "./compare.js";
+import { costFor, type TurnStats } from "./cost.js";
 import { RUNTIME_LABEL, deploymentsFor, type RuntimeKind } from "./deployments.js";
 import { FoundryRuntime } from "./foundry.js";
 import { registerMcpRoutes } from "./mcp.js";
@@ -69,42 +71,106 @@ app.get("/api/status", async () => {
   }
 });
 
+/** Runs one turn on one deployment: records telemetry, streams events, and reports per-turn stats with a labeled cost. */
+async function execute(kind: RuntimeKind, agentId: string, conversationId: string, message: string, model: string | undefined, out: (e: StreamEvent) => void, signal: AbortSignal) {
+  const agent = getAgent(agentId);
+  const rec = telemetry.begin({ agentId, runtime: kind, model: kind === "sdk" ? model || undefined : undefined, conversationId });
+  let answer = "";
+  const emit = (e: StreamEvent) => {
+    rec.observe(e);
+    if (e.type === "delta") answer += e.text;
+    out(e);
+  };
+
+  let thrown: string | undefined;
+  try {
+    if (kind === "sdk") {
+      await manager.chat(conversationId, agentId, message, model || undefined, emit, signal, rec);
+    } else if (kind === "studio") {
+      await studio.chat(conversationId, agentId, message, emit, signal);
+    } else {
+      const target = agent && deploymentsFor(agent).find((d) => d.runtime === kind);
+      if (!target?.ref) throw new Error(`${agent?.name ?? agentId} has no ${RUNTIME_LABEL[kind]} deployment.`);
+      if (kind === "studio-gh") await studio.chatBySchema(conversationId, `${agentId}:gh`, target.ref, message, emit, signal);
+      else await foundry.chat(conversationId, target.ref, message, emit, signal, rec);
+    }
+  } catch (e) {
+    thrown = (e as Error).message;
+    emit({ type: "error", message: thrown });
+  }
+  const snap = rec.snapshot();
+  const u = snap.usage;
+  const stats: TurnStats = {
+    runtime: kind,
+    totalMs: snap.totalMs,
+    firstTokenMs: snap.firstTokenMs,
+    steps: snap.toolNames.length,
+    toolNames: snap.toolNames,
+    tokens: kind === "sdk" || kind === "foundry" ? { input: u.inputTokens + u.cacheReadTokens, cached: u.cacheReadTokens, output: u.outputTokens } : null,
+    cost: costFor(kind, { ...u, ok: u.ok && !thrown }, { orchestrator: agent?.orchestrator }),
+  };
+  out({ type: "stats", stats });
+  rec.finish(signal.aborted, thrown);
+  return { stats, answer, error: thrown };
+}
+
+const sse = (res: import("node:http").ServerResponse) => {
+  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+  return (data: unknown) => res.write(`data: ${JSON.stringify(data)}\n\n`);
+};
+
 app.post<{ Body: { conversationId: string; agentId: string; message: string; model?: string; runtime?: RuntimeKind } }>("/api/chat", async (req, reply) => {
   const { conversationId, agentId, message, model, runtime } = req.body ?? ({} as never);
   if (!conversationId || !agentId || !message) return reply.code(400).send({ error: "conversationId, agentId and message are required" });
 
   reply.hijack();
   const res = reply.raw;
-  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
-  const kind: RuntimeKind = runtime === "studio" || runtime === "studio-gh" || runtime === "foundry" ? runtime : "sdk";
-  const rec = telemetry.begin({ agentId, runtime: kind, model: kind === "sdk" ? model || undefined : undefined, conversationId });
-  const emit = (e: StreamEvent) => {
-    rec.observe(e);
-    res.write(`data: ${JSON.stringify(e)}\n\n`);
-  };
-
+  const write = sse(res);
   const ac = new AbortController();
   res.on("close", () => ac.abort());
-  let thrown: string | undefined;
+  const kind: RuntimeKind = runtime === "studio" || runtime === "studio-gh" || runtime === "foundry" ? runtime : "sdk";
   try {
-    if (kind === "sdk") {
-      await manager.chat(conversationId, agentId, message, model || undefined, emit, ac.signal, rec);
-    } else if (kind === "studio") {
-      await studio.chat(conversationId, agentId, message, emit, ac.signal);
-    } else {
-      const agent = getAgent(agentId);
-      const target = agent && deploymentsFor(agent).find((d) => d.runtime === kind);
-      if (!target?.ref) throw new Error(`${agent?.name ?? agentId} has no ${RUNTIME_LABEL[kind]} deployment.`);
-      if (kind === "studio-gh") await studio.chatBySchema(conversationId, `${agentId}:gh`, target.ref, message, emit, ac.signal);
-      else await foundry.chat(conversationId, target.ref, message, emit, ac.signal);
-    }
-  } catch (e) {
-    thrown = (e as Error).message;
-    emit({ type: "error", message: thrown });
+    await execute(kind, agentId, conversationId, message, model || undefined, write, ac.signal);
   } finally {
-    rec.finish(ac.signal.aborted, thrown);
     res.end();
   }
+});
+
+/** The fixed question and whether an independent source check exists, for compare mode. */
+app.get<{ Querystring: { agentId?: string } }>("/api/compare/case", async (req, reply) => {
+  const agent = getAgent(req.query.agentId ?? "");
+  if (!agent) return reply.code(404).send({ error: "Unknown agent" });
+  return { agentId: agent.id, question: compareQuestion(agent), checked: hasCheck(agent.id), deployments: deploymentsFor(agent) };
+});
+
+/**
+ * Asks every deployment of one agent the same question at the same time and streams each one's events tagged with its
+ * runtime, then a result per runtime with the stats, labeled cost and an independent accuracy verdict.
+ */
+app.post<{ Body: { agentId: string; prompt?: string } }>("/api/compare/run", async (req, reply) => {
+  const agent = getAgent(req.body?.agentId ?? "");
+  if (!agent) return reply.code(404).send({ error: "Unknown agent" });
+  const prompt = req.body.prompt?.trim() || compareQuestion(agent);
+
+  reply.hijack();
+  const res = reply.raw;
+  const write = sse(res);
+  const ac = new AbortController();
+  res.on("close", () => ac.abort());
+  await Promise.all(
+    deploymentsFor(agent).map(async (d) => {
+      const convId = `compare-${crypto.randomUUID()}`;
+      const out = await execute(d.runtime, agent.id, convId, prompt, undefined, (event) => write({ runtime: d.runtime, event }), ac.signal);
+      const verdict = out.error ? ({ status: "unchecked", note: `No answer to check: ${out.error}`, truth: "" } as const) : prompt === compareQuestion(agent) ? await verdictFor(agent.id, out.answer) : ({ status: "unchecked", note: "Custom question: no independent check.", truth: "" } as const);
+      write({ runtime: d.runtime, result: { stats: out.stats, verdict, answer: out.answer, error: out.error } });
+      // Compare turns are one-shot; release their sessions.
+      studio.reset(convId);
+      foundry.reset(convId);
+      await manager.reset(convId).catch(() => {});
+    }),
+  );
+  write({ done: true });
+  res.end();
 });
 
 app.post<{ Body: { conversationId: string } }>("/api/reset", async (req) => {

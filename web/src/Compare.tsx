@@ -1,0 +1,194 @@
+import { useEffect, useRef, useState } from "react";
+import { RUNTIME_LABEL, sseJson, type AgentInfo, type CompareMessage, type Runtime, type ToolCall, type TurnStats, type Verdict } from "./api";
+import { Markdown } from "./Markdown";
+import { BASIS_HELP, BASIS_LABEL, CostBadge, VerdictBadge, seconds, usdText } from "./Stats";
+
+interface Column {
+  status: "waiting" | "running" | "done";
+  text: string;
+  tools: ToolCall[];
+  stats?: TurnStats;
+  verdict?: Verdict;
+  error?: string;
+}
+
+const blank = (): Column => ({ status: "waiting", text: "", tools: [] });
+
+/** What each platform does, as built and observed in this project. */
+const MATRIX: { row: string; cells: Record<Runtime, string> }[] = [
+  { row: "Runs on", cells: { sdk: "GitHub Copilot runtime, inside this app", studio: "Copilot Studio, standard harness", "studio-gh": "Copilot Studio, GitHub Copilot harness", foundry: "Foundry managed Copilot harness (Prompt agent)" } },
+  { row: "How it gets live data here", cells: { sdk: "Typed tools that call each API directly", studio: "Web search over named sites", "studio-gh": "Knowledge search over named sites; its sandbox could not call APIs", foundry: "Calls the APIs itself with a web-fetch tool and a shell" } },
+  { row: "Steps you can inspect", cells: { sdk: "Every tool call and result", studio: "None (plan events only)", "studio-gh": "None", foundry: "Every tool call and result, including shell commands" } },
+  { row: "Usage the service reports", cells: { sdk: "AI credits per turn", studio: "None in the activity stream", "studio-gh": "None in the activity stream", foundry: "Token counts per response" } },
+  { row: "How it is authored", cells: { sdk: "TypeScript code", studio: "Topics and generative answers", "studio-gh": "Natural-language instructions; skills, memory and connected agents supported", foundry: "azure.yaml with azd" } },
+  { row: "Model", cells: { sdk: "Selectable (default Claude Sonnet 5.5)", studio: "Managed by the service", "studio-gh": "Managed by the service (Sonnet 4.6 by default)", foundry: "Your own gpt-5.4-mini deployment" } },
+  { row: "Sign-in", cells: { sdk: "GitHub", studio: "Microsoft Entra (Power Platform API)", "studio-gh": "Microsoft Entra (Power Platform API)", foundry: "Azure (Entra) via the Azure CLI" } },
+  { row: "Where users reach it", cells: { sdk: "This app", studio: "Teams, Microsoft 365 and web channels", "studio-gh": "Teams, Microsoft 365 and web channels", foundry: "Its Foundry agent endpoint" } },
+];
+
+export function Compare({ agents, studioReady }: { agents: AgentInfo[]; studioReady: boolean }) {
+  const candidates = agents.filter((a) => a.deployments.length > 1);
+  const [agentId, setAgentId] = useState<string>("");
+  const [prompt, setPrompt] = useState("");
+  const [defaultQuestion, setDefaultQuestion] = useState("");
+  const [checked, setChecked] = useState(false);
+  const [cols, setCols] = useState<Partial<Record<Runtime, Column>>>({});
+  const [running, setRunning] = useState(false);
+  const [ranAt, setRanAt] = useState<string>("");
+  const abort = useRef<AbortController | null>(null);
+
+  const agent = candidates.find((a) => a.id === agentId);
+
+  useEffect(() => {
+    if (!agentId && candidates.length) setAgentId((candidates.find((a) => a.id === "seismicity-monitor") ?? candidates[0]).id);
+  }, [candidates, agentId]);
+
+  useEffect(() => {
+    if (!agentId) return;
+    setCols({});
+    fetch(`/api/compare/case?agentId=${encodeURIComponent(agentId)}`)
+      .then((r) => r.json())
+      .then((c: { question: string; checked: boolean }) => {
+        setPrompt(c.question);
+        setDefaultQuestion(c.question);
+        setChecked(c.checked);
+      })
+      .catch(() => {});
+  }, [agentId]);
+
+  const patch = (rt: Runtime, fn: (c: Column) => Column) => setCols((prev) => ({ ...prev, [rt]: fn(prev[rt] ?? blank()) }));
+
+  const run = async () => {
+    if (!agent || running) return;
+    setRunning(true);
+    setRanAt(new Date().toLocaleTimeString("en-US"));
+    setCols(Object.fromEntries(agent.deployments.map((d) => [d.runtime, { ...blank(), status: "running" as const }])));
+    const ac = new AbortController();
+    abort.current = ac;
+    try {
+      for await (const m of sseJson<CompareMessage>("/api/compare/run", { agentId: agent.id, prompt }, ac.signal)) {
+        if ("done" in m) break;
+        if ("event" in m) {
+          const e = m.event;
+          if (e.type === "delta") patch(m.runtime, (c) => ({ ...c, text: c.text + e.text }));
+          else if (e.type === "tool_start") patch(m.runtime, (c) => ({ ...c, tools: [...c.tools, { id: e.id, name: e.name, args: e.args, status: "running" }] }));
+          else if (e.type === "tool_end") patch(m.runtime, (c) => ({ ...c, tools: c.tools.map((t) => (t.id === e.id ? { ...t, status: e.success ? "ok" : "error", result: e.result } : t)) }));
+          else if (e.type === "error") patch(m.runtime, (c) => ({ ...c, error: e.message }));
+        } else {
+          patch(m.runtime, (c) => ({ ...c, status: "done", stats: m.result.stats, verdict: m.result.verdict, text: m.result.answer || c.text, error: m.result.error ?? c.error }));
+        }
+      }
+    } catch (e) {
+      if (!ac.signal.aborted) console.error(e);
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const done = agent ? agent.deployments.filter((d) => cols[d.runtime]?.stats) : [];
+  const priced = done.map((d) => cols[d.runtime]!.stats!.cost);
+  const known = priced.map((c) => c.usd).filter((n): n is number => n !== null);
+
+  return (
+    <div className="compare">
+      <div className="compare-head">
+        <h2>Compare the same agent across platforms</h2>
+        <p className="muted">One question is sent to every deployment of an agent at the same moment. Each reply is timed, its steps are listed, its cost is labeled by how it was obtained, and (where an independent source exists) its answer is checked against that source.</p>
+        <div className="chips">
+          {candidates.map((a) => (
+            <button key={a.id} className={`pick ${a.id === agentId ? "active" : ""}`} onClick={() => setAgentId(a.id)} disabled={running}>{a.icon} {a.name}</button>
+          ))}
+        </div>
+        {agent && (
+          <form onSubmit={(e) => { e.preventDefault(); void run(); }} className="compare-form">
+            <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} disabled={running} aria-label="Question for every deployment" />
+            <div className="compare-actions">
+              <button type="submit" disabled={running || !prompt.trim()}>{running ? "Asking…" : `Ask all ${agent.deployments.length}`}</button>
+              {running && <button type="button" onClick={() => abort.current?.abort()}>Stop</button>}
+              {prompt !== defaultQuestion && <button type="button" onClick={() => setPrompt(defaultQuestion)} disabled={running}>Use the checked question</button>}
+            </div>
+            <p className="muted small">{checked ? (prompt === defaultQuestion ? "This question has an independent accuracy check (USGS, CISA or NWS)." : "Edited question: answers will not be accuracy-checked.") : "No independent accuracy check is defined for this agent; time, steps and cost are still compared."}{!studioReady && " Sign in to Copilot Studio (top right) first, or the two Studio columns will fail."}</p>
+          </form>
+        )}
+      </div>
+
+      {agent && Object.keys(cols).length > 0 && (
+        <>
+          <div className="columns" style={{ gridTemplateColumns: `repeat(${agent.deployments.length}, minmax(0, 1fr))` }}>
+            {agent.deployments.map((d) => {
+              const c = cols[d.runtime] ?? blank();
+              return (
+                <section key={d.runtime} className="col" aria-label={RUNTIME_LABEL[d.runtime]}>
+                  <header>
+                    <span className={`runtime-tag ${d.runtime} on`}>{RUNTIME_LABEL[d.runtime]}</span>
+                    {c.verdict && <VerdictBadge verdict={c.verdict} />}
+                  </header>
+                  <div className="muted small">{d.ref ?? "in-process session"}</div>
+                  {c.status === "running" && <div className="thinking">working…</div>}
+                  {c.error && <div className="error">⚠ {c.error}</div>}
+                  {c.tools.length > 0 && (
+                    <details className="trace-box">
+                      <summary>{c.tools.length} tool {c.tools.length === 1 ? "call" : "calls"}</summary>
+                      {c.tools.map((t) => (
+                        <details key={t.id} className={t.status}>
+                          <summary>{t.status === "ok" ? "✅" : t.status === "error" ? "❌" : "⏳"} <code>{t.name}</code></summary>
+                          <pre>{JSON.stringify(t.args, null, 2).slice(0, 1200)}</pre>
+                        </details>
+                      ))}
+                    </details>
+                  )}
+                  {c.text && <div className="answer"><Markdown text={c.text} /></div>}
+                  {c.verdict && <p className="small verdict-note"><strong>{c.verdict.note}</strong>{c.verdict.truth && <><br />Source: {c.verdict.truth}</>}</p>}
+                </section>
+              );
+            })}
+          </div>
+
+          {done.length > 0 && (
+            <section className="panel">
+              <h3>Scorecard <span className="muted">(asked at {ranAt})</span></h3>
+              <table>
+                <thead><tr><th>Platform</th><th>Answer</th><th>Total time</th><th>Steps</th><th>Cost per turn</th><th>Per 1,000 turns</th><th>What was counted</th></tr></thead>
+                <tbody>
+                  {agent.deployments.map((d) => {
+                    const c = cols[d.runtime];
+                    if (!c?.stats) return <tr key={d.runtime}><td><span className={`runtime-tag ${d.runtime} on`}>{RUNTIME_LABEL[d.runtime]}</span></td><td colSpan={6} className="muted">{c?.error ?? "waiting"}</td></tr>;
+                    const s = c.stats;
+                    return (
+                      <tr key={d.runtime}>
+                        <td><span className={`runtime-tag ${d.runtime} on`}>{RUNTIME_LABEL[d.runtime]}</span></td>
+                        <td>{c.verdict ? <VerdictBadge verdict={c.verdict} /> : "–"}</td>
+                        <td>{seconds(s.totalMs)}</td>
+                        <td>{s.steps ? `${s.steps} (${[...new Set(s.toolNames)].join(", ")})` : "none shown"}</td>
+                        <td><CostBadge cost={s.cost} /></td>
+                        <td>{s.cost.usd === null ? "unknown" : `$${(s.cost.usd * 1000).toFixed(2)}`}<div className="muted small">{BASIS_LABEL[s.cost.basis].toLowerCase()}</div></td>
+                        <td className="muted small">{s.cost.units}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <div className="legend small">
+                {(Object.keys(BASIS_LABEL) as (keyof typeof BASIS_LABEL)[]).map((b) => <span key={b}><span className={`basis ${b}`}>{BASIS_LABEL[b]}</span> {BASIS_HELP[b]}</span>)}
+              </div>
+              <p className="muted small">The four figures are in different currencies: GitHub AI credits, Copilot Studio Copilot Credits and Azure model tokens are billed by different meters, so they appear here converted at published rates and are comparable only as rough orders of magnitude.{priced.some((c) => c.basis !== "measured") && " Only the Copilot SDK figure is the service's own measurement."}{known.length > 0 && ` Cheapest priced turn: ${usdText(Math.min(...known))}.`}</p>
+            </section>
+          )}
+        </>
+      )}
+
+      <details className="panel matrix">
+        <summary><h3>What differs between the platforms</h3></summary>
+        <table>
+          <thead><tr><th></th>{(Object.keys(RUNTIME_LABEL) as Runtime[]).map((r) => <th key={r}><span className={`runtime-tag ${r} on`}>{RUNTIME_LABEL[r]}</span></th>)}</tr></thead>
+          <tbody>
+            {MATRIX.map((m) => (
+              <tr key={m.row}><th scope="row">{m.row}</th>{(Object.keys(RUNTIME_LABEL) as Runtime[]).map((r) => <td key={r}>{m.cells[r]}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="muted small">As built and observed in this project (see docs/platform-comparison.md). Platform capabilities beyond this build, such as Copilot Studio skills and memory, are listed in Microsoft's documentation.</p>
+      </details>
+    </div>
+  );
+}

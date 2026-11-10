@@ -4,12 +4,14 @@ import { join } from "node:path";
 import { CopilotClient, type CopilotSession, type PermissionHandler } from "@github/copilot-sdk";
 import { getAgent, specialists, systemMessageFor } from "./agents.js";
 import { MISSION_CONTROL_ID, setConsultRunner, type ConsultResult } from "./orchestrator.js";
+import type { TurnStats } from "./cost.js";
 import type { Telemetry, TurnRecorder } from "./telemetry.js";
 
 export type StreamEvent =
   | { type: "delta"; text: string }
   | { type: "tool_start"; id: string; name: string; args: unknown }
   | { type: "tool_end"; id: string; success: boolean; result: string }
+  | { type: "stats"; stats: TurnStats }
   | { type: "done" }
   | { type: "error"; message: string };
 

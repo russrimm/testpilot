@@ -1,0 +1,77 @@
+// Unit tests for per-turn cost arithmetic and the independent accuracy scorers. Inputs are fixed strings and numbers
+// taken from real answers observed in this project; the scorers are pure, so no network is used. Run: npm test
+import assert from "node:assert/strict";
+import { PRICES, costFor } from "../server/cost.js";
+import { scoreAlerts, scoreCount, scoreKev } from "../server/compare.js";
+
+const zero = { aiCredits: 0, creditsReported: true, inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, ok: true };
+
+const tests: [string, () => void][] = [
+  ["SDK cost is measured credits at $0.01", () => {
+    const c = costFor("sdk", { ...zero, aiCredits: 3.12 });
+    assert.equal(c.basis, "measured");
+    assert.equal(c.usd, 0.0312);
+  }],
+  ["orchestrator cost says it excludes delegated specialists", () => {
+    assert.match(costFor("sdk", { ...zero, aiCredits: 3.7 }, { orchestrator: true }).detail, /Excludes the specialist sessions/);
+  }],
+  ["Foundry cost is calculated from tokens and the list price", () => {
+    const c = costFor("foundry", { ...zero, inputTokens: 10_221, cacheReadTokens: 17_408, outputTokens: 984 });
+    assert.equal(c.basis, "calculated");
+    const expected = (10_221 * PRICES.foundry.inputPerM + 17_408 * PRICES.foundry.cachedInputPerM + 984 * PRICES.foundry.outputPerM) / 1e6;
+    assert.equal(c.usd, Math.round(expected * 1e4) / 1e4);
+    assert.equal(c.usd, 0.0133);
+    assert.match(c.units, /27,629 in \(17,408 cached\) \/ 984 out/);
+  }],
+  ["Foundry with no usage reports unknown, not zero", () => {
+    assert.equal(costFor("foundry", zero).usd, null);
+  }],
+  ["Standard Studio is an estimate from the rate card, zero on failure", () => {
+    assert.deepEqual([costFor("studio", zero).usd, costFor("studio", zero).basis], [0.02, "estimated"]);
+    assert.equal(costFor("studio", { ...zero, ok: false }).usd, 0);
+  }],
+  ["Copilot harness cost is unknown", () => {
+    const c = costFor("studio-gh", zero);
+    assert.equal(c.usd, null);
+    assert.equal(c.basis, "unknown");
+  }],
+  ["count: exact and near answers are correct, the standard agent's 38 is wrong", () => {
+    assert.equal(scoreCount("**162 total** from the USGS catalog", 162).status, "correct");
+    assert.equal(scoreCount("There were 160 earthquakes", 162).status, "correct");
+    assert.equal(scoreCount("The search found 38 earthquakes in the last 30 days.", 158).status, "wrong");
+  }],
+  ["count: declining with coordinates in the text is declined, not wrong", () => {
+    const text = "I was unable to retrieve a verified count. Use the bounding box 29N-36N, 106W-99W: https://earthquake.usgs.gov/fdsnws/event/1/count?minmagnitude=2&starttime=2026-10-11";
+    assert.equal(scoreCount(text, 162).status, "declined");
+  }],
+  ["KEV: three newest IDs correct, mix partial, unrelated wrong, none declined", () => {
+    const newest = ["CVE-2026-102895", "CVE-2026-123158", "CVE-2026-116779", "CVE-2026-123218", "CVE-2026-19868"];
+    assert.equal(scoreKev("CVE-2026-123218, CVE-2026-116779 and CVE-2026-123158", newest).status, "correct");
+    assert.equal(scoreKev("CVE-2026-123218, CVE-2020-0001, CVE-2021-1234", newest).status, "partial");
+    assert.equal(scoreKev("CVE-2020-0001 CVE-2021-1234 CVE-2022-9999", newest).status, "wrong");
+    assert.equal(scoreKev("I could not find the catalog entries.", newest).status, "declined");
+  }],
+  ["alerts: none-correct, stale advisory claim wrong, expired mention fine", () => {
+    assert.equal(scoreAlerts("No active NWS alerts for Midland, TX right now.", []).status, "correct");
+    assert.equal(scoreAlerts("There is an active Dense Fog Advisory for Midland through 10 AM CST.", []).status, "wrong");
+    assert.equal(scoreAlerts("No active alerts. The earlier Dense Fog Advisory expired at 10 AM.", []).status, "correct");
+    assert.equal(scoreAlerts("Conditions look calm.", []).status, "partial");
+  }],
+  ["alerts: active event must be named", () => {
+    assert.equal(scoreAlerts("A Red Flag Warning is in effect.", ["Red Flag Warning"]).status, "correct");
+    assert.equal(scoreAlerts("No alerts.", ["Red Flag Warning"]).status, "wrong");
+  }],
+];
+
+let failed = 0;
+for (const [name, fn] of tests) {
+  try {
+    fn();
+    console.log(`PASS ${name}`);
+  } catch (e) {
+    failed++;
+    console.log(`FAIL ${name}\n     ${(e as Error).message}`);
+  }
+}
+console.log(`\n${tests.length - failed}/${tests.length} passed`);
+process.exit(failed ? 1 : 0);

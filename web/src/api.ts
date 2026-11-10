@@ -1,6 +1,7 @@
+import type { TurnStats } from "../../server/cost";
 export type Vertical = "cross-industry" | "oil-gas" | "energy";
 
-export type Runtime = "sdk" | "studio" | "studio-gh" | "foundry";
+export type Runtime = "sdk" | "studio" | "studio-gh" | "foundry";
 
 /** The tag shown for each way an agent can be deployed. Keep in sync with server/deployments.ts. */
 export const RUNTIME_LABEL: Record<Runtime, string> = {
@@ -53,14 +54,32 @@ export interface ChatMessage {
   text: string;
   tools: ToolCall[];
   error?: string;
+  /** Time, steps and labeled cost for this reply. */
+  stats?: TurnStats;
 }
 
 export type StreamEvent =
   | { type: "delta"; text: string }
   | { type: "tool_start"; id: string; name: string; args: unknown }
   | { type: "tool_end"; id: string; success: boolean; result: string }
+  | { type: "stats"; stats: TurnStats }
   | { type: "done" }
   | { type: "error"; message: string };
+
+export type { Cost, CostBasis, TurnStats } from "../../server/cost";
+
+export type VerdictStatus = "correct" | "partial" | "wrong" | "declined" | "unchecked";
+export interface Verdict {
+  status: VerdictStatus;
+  note: string;
+  truth: string;
+}
+
+/** One line of the compare stream: events from one runtime, that runtime's final result, or the end marker. */
+export type CompareMessage =
+  | { runtime: Runtime; event: StreamEvent }
+  | { runtime: Runtime; result: { stats: TurnStats; verdict: Verdict; answer: string; error?: string } }
+  | { done: true };
 
 export const VERTICALS: { id: Vertical | "all"; label: string }[] = [
   { id: "all", label: "All" },
@@ -69,9 +88,9 @@ export const VERTICALS: { id: Vertical | "all"; label: string }[] = [
   { id: "energy", label: "Energy & Utilities" },
 ];
 
-/** POSTs a chat message and yields parsed server-sent events. */
-export async function* streamChat(body: object, signal: AbortSignal): AsyncGenerator<StreamEvent> {
-  const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+/** POSTs JSON and yields each server-sent event's parsed data. */
+export async function* sseJson<T>(url: string, body: object, signal: AbortSignal): AsyncGenerator<T> {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`);
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -84,7 +103,10 @@ export async function* streamChat(body: object, signal: AbortSignal): AsyncGener
     while ((idx = buf.indexOf("\n\n")) >= 0) {
       const chunk = buf.slice(0, idx);
       buf = buf.slice(idx + 2);
-      if (chunk.startsWith("data: ")) yield JSON.parse(chunk.slice(6)) as StreamEvent;
+      if (chunk.startsWith("data: ")) yield JSON.parse(chunk.slice(6)) as T;
     }
   }
 }
+
+/** POSTs a chat message and yields parsed server-sent events. */
+export const streamChat = (body: object, signal: AbortSignal) => sseJson<StreamEvent>("/api/chat", body, signal);

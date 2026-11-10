@@ -517,6 +517,23 @@ export class TurnRecorder {
     return this.rec.aiCredits;
   }
 
+  /** What this turn has used so far, for the per-turn stats line. */
+  snapshot() {
+    return {
+      totalMs: Date.now() - this.t0,
+      firstTokenMs: this.rec.firstTokenMs ?? null,
+      toolNames: this.rec.tools.map((t) => t.name),
+      usage: {
+        aiCredits: this.rec.aiCredits,
+        creditsReported: this.rec.creditsReported,
+        inputTokens: this.rec.inputTokens,
+        cacheReadTokens: this.rec.cacheReadTokens,
+        outputTokens: this.rec.outputTokens,
+        ok: !this.failed,
+      },
+    };
+  }
+
   /** Observe every stream event the runtime emits to the client. */
   observe(e: StreamEvent) {
     const now = Date.now();

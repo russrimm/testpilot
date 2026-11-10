@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RUNTIME_LABEL, VERTICALS, streamChat, type AgentInfo, type ChatMessage, type Runtime, type StudioStatus, type Vertical } from "./api";
 import { Markdown } from "./Markdown";
+import { Compare } from "./Compare";
+import { StatsLine } from "./Stats";
 import { Monitor } from "./Monitor";
 
 const VERTICAL_LABEL: Record<Vertical, string> = { "cross-industry": "Cross-industry", "oil-gas": "Oil & Gas", energy: "Energy & Utilities" };
@@ -17,10 +19,10 @@ interface ChatState {
 const blankChat = (model: string): ChatState => ({ conversationId: crypto.randomUUID(), model, messages: [], busy: false, draft: "" });
 
 export function App() {
-  const [view, setViewState] = useState<"agents" | "monitor">(() => (location.hash === "#monitor" ? "monitor" : "agents"));
-  const setView = (v: "agents" | "monitor") => {
+  const [view, setViewState] = useState<"agents" | "monitor" | "compare">(() => (location.hash === "#monitor" ? "monitor" : location.hash === "#compare" ? "compare" : "agents"));
+  const setView = (v: "agents" | "monitor" | "compare") => {
     setViewState(v);
-    history.replaceState(null, "", v === "monitor" ? "#monitor" : "#");
+    history.replaceState(null, "", v === "agents" ? "#" : `#${v}`);
   };
   const [health, setHealth] = useState<string>("idle");
   useEffect(() => {
@@ -70,6 +72,7 @@ export function App() {
         else if (ev.type === "tool_start") patchLast(key, (m) => ({ ...m, tools: [...m.tools, { id: ev.id, name: ev.name, args: ev.args, status: "running" }] }));
         else if (ev.type === "tool_end") patchLast(key, (m) => ({ ...m, tools: m.tools.map((t) => (t.id === ev.id ? { ...t, status: ev.success ? "ok" : "error", result: ev.result } : t)) }));
         else if (ev.type === "error") patchLast(key, (m) => ({ ...m, error: ev.message }));
+        else if (ev.type === "stats") patchLast(key, (m) => ({ ...m, stats: ev.stats }));
       }
     } catch (e) {
       if (!ac.signal.aborted && live()) patchLast(key, (m) => ({ ...m, error: (e as Error).message }));
@@ -140,6 +143,7 @@ export function App() {
         <h1>🛰️ Bropilot <span>agent showcase on the Copilot SDK &amp; Copilot Studio</span></h1>
         <div className="segmented tabs" role="tablist" aria-label="View">
           <button role="tab" aria-selected={view === "agents"} className={view === "agents" ? "active" : ""} onClick={() => setView("agents")}>Agents</button>
+          <button role="tab" aria-selected={view === "compare"} className={view === "compare" ? "active" : ""} onClick={() => setView("compare")}>Compare</button>
           <button role="tab" aria-selected={view === "monitor"} className={view === "monitor" ? "active" : ""} onClick={() => setView("monitor")}>
             Monitoring <span className={`health-dot ${health}`} aria-label={`health: ${health}`}>{HEALTH_DOT[health] ?? "○"}</span>
           </button>
@@ -159,7 +163,7 @@ export function App() {
         </div>
       </header>
       {signInError && <div className="banner bad">⚠ {signInError}</div>}
-      {view === "monitor" ? <Monitor /> : (
+      {view === "monitor" ? <Monitor /> : view === "compare" ? <Compare agents={agents} studioReady={studio.signedIn} /> : (
       <>
       <div className="banner">Live data: agents query NYISO, NOAA/NWS, USGS, Open-Meteo, GitHub, Microsoft MSRC, CISA and FIRST.org in real time. Nothing is simulated; analysis is informational, not operational or financial advice.</div>
       <main>
@@ -277,6 +281,7 @@ function Chat({ agent, runtime, chat, studioReady, onSend, onDraft, onStop, onNe
             {m.role === "assistant" ? <Markdown text={m.text} /> : <p>{m.text}</p>}
             {m.role === "assistant" && busy && i === messages.length - 1 && !m.text && m.tools.every((t) => t.status !== "running") && <span className="thinking">thinking…</span>}
             {m.error && <div className="error">⚠ {m.error}</div>}
+            {m.stats && <StatsLine stats={m.stats} />}
           </div>
         ))}
         <div ref={endRef} />
