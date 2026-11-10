@@ -6,6 +6,16 @@ import { Monitor } from "./Monitor";
 const VERTICAL_LABEL: Record<Vertical, string> = { "cross-industry": "Cross-industry", "oil-gas": "Oil & Gas", energy: "Energy & Utilities" };
 const HEALTH_DOT: Record<string, string> = { healthy: "●", degraded: "▲", critical: "■", idle: "○" };
 
+interface ChatState {
+  conversationId: string;
+  /** Fixed when the chat starts; the SDK session is tied to it. */
+  model: string;
+  messages: ChatMessage[];
+  busy: boolean;
+  draft: string;
+}
+const blankChat = (model: string): ChatState => ({ conversationId: crypto.randomUUID(), model, messages: [], busy: false, draft: "" });
+
 export function App() {
   const [view, setViewState] = useState<"agents" | "monitor">(() => (location.hash === "#monitor" ? "monitor" : "agents"));
   const setView = (v: "agents" | "monitor") => {
@@ -29,6 +39,53 @@ export function App() {
   const [typeFilter, setTypeFilter] = useState<Runtime | "all">("all");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [model, setModel] = useState("");
+
+  // Conversations live here, not in the Chat component, so they survive clicking to another agent and back. A chat
+  // continues streaming in the background while another card is selected. They are cleared only by "New chat".
+  const chatsRef = useRef<Record<string, ChatState>>({});
+  const aborts = useRef(new Map<string, AbortController>());
+  const modelRef = useRef(model);
+  modelRef.current = model;
+  const [, rerender] = useState(0);
+  const patch = (key: string, fn: (c: ChatState) => ChatState) => {
+    chatsRef.current = { ...chatsRef.current, [key]: fn(chatsRef.current[key] ?? blankChat(modelRef.current)) };
+    rerender((n) => n + 1);
+  };
+  const patchLast = (key: string, fn: (m: ChatMessage) => ChatMessage) =>
+    patch(key, (c) => ({ ...c, messages: c.messages.map((m, i) => (i === c.messages.length - 1 ? fn(m) : m)) }));
+
+  const sendMessage = async (key: string, agentId: string, runtime: Runtime, text: string) => {
+    const cur = chatsRef.current[key];
+    if (!text.trim() || cur?.busy) return;
+    patch(key, (c) => ({ ...c, draft: "", busy: true, messages: [...c.messages, { role: "user", text, tools: [] }, { role: "assistant", text: "", tools: [] }] }));
+    const chat = chatsRef.current[key];
+    const ac = new AbortController();
+    aborts.current.set(key, ac);
+    // After "New chat" replaces the conversation, a late event from the old stream must not touch the new one.
+    const live = () => chatsRef.current[key]?.conversationId === chat.conversationId;
+    try {
+      for await (const ev of streamChat({ conversationId: chat.conversationId, agentId, message: text, model: chat.model, runtime }, ac.signal)) {
+        if (!live()) break;
+        if (ev.type === "delta") patchLast(key, (m) => ({ ...m, text: m.text + ev.text }));
+        else if (ev.type === "tool_start") patchLast(key, (m) => ({ ...m, tools: [...m.tools, { id: ev.id, name: ev.name, args: ev.args, status: "running" }] }));
+        else if (ev.type === "tool_end") patchLast(key, (m) => ({ ...m, tools: m.tools.map((t) => (t.id === ev.id ? { ...t, status: ev.success ? "ok" : "error", result: ev.result } : t)) }));
+        else if (ev.type === "error") patchLast(key, (m) => ({ ...m, error: ev.message }));
+      }
+    } catch (e) {
+      if (!ac.signal.aborted && live()) patchLast(key, (m) => ({ ...m, error: (e as Error).message }));
+    } finally {
+      if (aborts.current.get(key) === ac) aborts.current.delete(key);
+      if (live()) patch(key, (c) => ({ ...c, busy: false }));
+    }
+  };
+
+  const newChat = (key: string) => {
+    const old = chatsRef.current[key];
+    aborts.current.get(key)?.abort();
+    if (old) void fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversationId: old.conversationId }) });
+    chatsRef.current = { ...chatsRef.current, [key]: blankChat(modelRef.current) };
+    rerender((n) => n + 1);
+  };
 
   const refreshStudio = useCallback(() => fetch("/api/studio/status").then((r) => r.json()).then(setStudio).catch(() => {}), []);
 
@@ -73,6 +130,9 @@ export function App() {
   );
   const selected = entries.find((e) => e.key === selectedKey) ?? null;
   const runtime: Runtime = selected?.deployment.runtime ?? "sdk";
+  const activeChat = selected ? chatsRef.current[selected.key] : undefined;
+  // The model is fixed for the life of a chat; change it by starting a new chat.
+  const modelLocked = !!activeChat && activeChat.messages.length > 0;
 
   return (
     <div className="app">
@@ -90,7 +150,7 @@ export function App() {
             : <button className="signin" onClick={signIn} disabled={signingIn}>{signingIn ? "Check your browser…" : "Sign in to Copilot Studio"}</button>)}
           <label>
             Model
-            <select value={model} onChange={(e) => setModel(e.target.value)} disabled={runtime !== "sdk"} title={runtime === "sdk" ? undefined : "The model is set on the deployed agent"}>
+            <select value={modelLocked ? activeChat!.model : model} onChange={(e) => setModel(e.target.value)} disabled={runtime !== "sdk" || modelLocked} title={runtime !== "sdk" ? "The model is set on the deployed agent" : modelLocked ? "Start a new chat to change the model" : undefined}>
               <option value="">Default</option>
               {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
@@ -125,6 +185,7 @@ export function App() {
                   <small>{VERTICAL_LABEL[a.vertical]} · {d.runtime === "sdk" ? `${a.tools.length} ${a.tools.length === 1 ? "tool" : "tools"}` : d.ref}</small>
                   <div className="tags">
                     <span className={`runtime-tag ${d.runtime} on`}>{d.label}</span>
+                    {chatsRef.current[key]?.busy ? <span className="chat-state busy">● replying…</span> : chatsRef.current[key]?.messages.length ? <span className="chat-state">💬 chat kept</span> : null}
                   </div>
                 </div>
               </button>
@@ -132,7 +193,19 @@ export function App() {
           </div>
         </section>
         <section className="workspace">
-          {selected ? <Chat key={`${selected.key}:${model}`} agent={selected.agent} model={model} runtime={runtime} studioReady={studio.signedIn} /> : <div className="empty">Pick an agent from the gallery to start chatting.</div>}
+          {selected ? (
+            <Chat
+              key={selected.key}
+              agent={selected.agent}
+              runtime={runtime}
+              chat={activeChat ?? blankChat(model)}
+              studioReady={studio.signedIn}
+              onSend={(text) => void sendMessage(selected.key, selected.agent.id, runtime, text)}
+              onDraft={(text) => patch(selected.key, (c) => ({ ...c, draft: text }))}
+              onStop={() => aborts.current.get(selected.key)?.abort()}
+              onNew={() => newChat(selected.key)}
+            />
+          ) : <div className="empty">Pick an agent from the gallery to start chatting.</div>}
         </section>
       </main>
       </>
@@ -141,55 +214,36 @@ export function App() {
   );
 }
 
-function Chat({ agent, model, runtime, studioReady }: { agent: AgentInfo; model: string; runtime: Runtime; studioReady: boolean }) {
-  const [conversationId] = useState(() => crypto.randomUUID());
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
+function Chat({ agent, runtime, chat, studioReady, onSend, onDraft, onStop, onNew }: {
+  agent: AgentInfo;
+  runtime: Runtime;
+  chat: ChatState;
+  studioReady: boolean;
+  onSend: (text: string) => void;
+  onDraft: (text: string) => void;
+  onStop: () => void;
+  onNew: () => void;
+}) {
+  const { messages, busy, draft: input } = chat;
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  useEffect(() => () => {
-    abortRef.current?.abort();
-    void fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversationId }) });
-  }, [conversationId]);
-
-  const updateLast = (fn: (m: ChatMessage) => ChatMessage) => setMessages((ms) => ms.map((m, i) => (i === ms.length - 1 ? fn(m) : m)));
-
-  const send = useCallback(async (text: string) => {
-    if (!text.trim() || busy) return;
-    setInput("");
-    setBusy(true);
-    setMessages((ms) => [...ms, { role: "user", text, tools: [] }, { role: "assistant", text: "", tools: [] }]);
-    const ac = new AbortController();
-    abortRef.current = ac;
-    try {
-      for await (const ev of streamChat({ conversationId, agentId: agent.id, message: text, model, runtime }, ac.signal)) {
-        if (ev.type === "delta") updateLast((m) => ({ ...m, text: m.text + ev.text }));
-        else if (ev.type === "tool_start") updateLast((m) => ({ ...m, tools: [...m.tools, { id: ev.id, name: ev.name, args: ev.args, status: "running" }] }));
-        else if (ev.type === "tool_end") updateLast((m) => ({ ...m, tools: m.tools.map((t) => (t.id === ev.id ? { ...t, status: ev.success ? "ok" : "error", result: ev.result } : t)) }));
-        else if (ev.type === "error") updateLast((m) => ({ ...m, error: ev.message }));
-      }
-    } catch (e) {
-      if (!ac.signal.aborted) updateLast((m) => ({ ...m, error: (e as Error).message }));
-    } finally {
-      setBusy(false);
-    }
-  }, [agent.id, busy, conversationId, model, runtime]);
-
   const deployment = agent.deployments.find((d) => d.runtime === runtime);
   const studioUnavailable = !deployment;
   const needsStudio = runtime === "studio" || runtime === "studio-gh";
   const blocked = studioUnavailable || (needsStudio && !studioReady);
+  const send = (text: string) => onSend(text);
 
   return (
     <div className="chat">
       <div className="agent-head">
-        <h2>{agent.icon} {agent.name} <span className={`runtime-tag ${runtime} on`} title={deployment?.ref ?? undefined}>{RUNTIME_LABEL[runtime]}</span></h2>
+        <div className="head-row">
+          <h2>{agent.icon} {agent.name} <span className={`runtime-tag ${runtime} on`} title={deployment?.ref ?? undefined}>{RUNTIME_LABEL[runtime]}</span></h2>
+          <button type="button" className="new-chat" onClick={onNew} disabled={!messages.length && !busy} title="Clear this conversation and start a new one with this agent">New chat</button>
+        </div>
         <p>{agent.description}</p>
         <div className="chips">
           {deployment?.ref
@@ -199,7 +253,7 @@ function Chat({ agent, model, runtime, studioReady }: { agent: AgentInfo; model:
       </div>
       <div className="messages">
         {studioUnavailable
-          ? <div className="notice">{agent.name} has no {RUNTIME_LABEL[runtime]}. Available as: {agent.deployments.map((d) => d.label).join(", ")}. Switch runtime (top right) to use it.</div>
+          ? <div className="notice">{agent.name} has no {RUNTIME_LABEL[runtime]}. Available as: {agent.deployments.map((d) => d.label).join(", ")}.</div>
           : blocked && <div className="notice">Sign in to Copilot Studio (top right) to chat with the published agent.</div>}
         {messages.length === 0 && (
           <div className="samples">
@@ -227,9 +281,9 @@ function Chat({ agent, model, runtime, studioReady }: { agent: AgentInfo; model:
         ))}
         <div ref={endRef} />
       </div>
-      <form onSubmit={(e) => { e.preventDefault(); void send(input); }}>
-        <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={`Message ${agent.name}…`} disabled={busy || blocked} />
-        {busy ? <button type="button" onClick={() => abortRef.current?.abort()}>Stop</button> : <button type="submit" disabled={!input.trim()}>Send</button>}
+      <form onSubmit={(e) => { e.preventDefault(); send(input); }}>
+        <input value={input} onChange={(e) => onDraft(e.target.value)} placeholder={`Message ${agent.name}…`} disabled={busy || blocked} />
+        {busy ? <button type="button" onClick={onStop}>Stop</button> : <button type="submit" disabled={!input.trim()}>Send</button>}
       </form>
     </div>
   );

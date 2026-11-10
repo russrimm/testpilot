@@ -38,7 +38,7 @@ a separate agent on that platform, not one agent with several harnesses:
 | **Microsoft Copilot Harness Agent** | Copilot Studio agent on the GitHub Copilot harness (CliCopilot) | 3 | [docs/studio-harness.md](docs/studio-harness.md) |
 | **Microsoft Foundry Agent** | Foundry Prompt agent on the managed Copilot harness, reached through zd | 3 | [docs/harness.md](docs/harness.md) |
 
-Selecting a card chats with that exact agent. Tags come from server/deployments.ts, which reads the same tables the deploy
+Selecting a card chats with that exact agent. Each agent keeps its own conversation while you browse other cards (a reply keeps streaming in the background); use **New chat** to clear it, and note the model is fixed per chat. Tags come from server/deployments.ts, which reads the same tables the deploy
 scripts use, so a card only exists when that agent is deployed. Foundry chat runs zd ai agent invoke in
 oundry-harness/ (azd 1.37 or later; set AZD_PATH to override) and replies arrive whole.
 
