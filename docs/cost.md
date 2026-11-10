@@ -230,9 +230,12 @@ Studio credits).
    (these are about 1,200 characters).
 6. **Bring-your-own-model is billed separately** in Azure (see scenario C), so the Studio credit rates above no longer
    describe the whole cost.
-7. **Quality gotcha with a cost angle:** the Studio agents use web search, not the typed tools, and were measurably less
-   accurate (38 earthquakes reported versus USGS's 158). Fixing that with an MCP server hosted on Azure would add hosting
-   cost (scenario E).
+7. **Quality gotcha with a cost angle:** without the MCP tools the Studio agents only had web search and were measurably less
+   accurate (38 earthquakes reported versus USGS's 158). With the MCP server attached (all 12 Studio agents now) they matched
+   the SDK agents, but each tool call is billed as an **agent action at 5 Copilot Credits** on top of the 2-credit generative
+   answer (Microsoft's billing rates page, retrieved 2026-11-10), so a turn with one tool call is about 7 credits, roughly
+   $0.07 at the pay-as-you-go rate, and more if the agent calls several tools. The app's Standard figure is a floor.
+   Hosting the MCP server adds its own cost (scenario E).
 
 **Azure and Cost Management**
 

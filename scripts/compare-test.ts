@@ -51,6 +51,10 @@ const tests: [string, () => void][] = [
     assert.equal(scoreKev("CVE-2020-0001 CVE-2021-1234 CVE-2022-9999", newest).status, "wrong");
     assert.equal(scoreKev("I could not find the catalog entries.", newest).status, "declined");
   }],
+  ["Unicode hyphens (non-breaking, en dash) in CVE IDs still count", () => {
+    const newest = ["CVE-2026-102895", "CVE-2026-123158", "CVE-2026-116779"];
+    assert.equal(scoreKev("CVE\u20112026\u2011102895, CVE\u20132026\u2013123158 and CVE\u20102026\u2010116779", newest).status, "correct");
+  }],
   ["alerts: none-correct, stale advisory claim wrong, expired mention fine", () => {
     assert.equal(scoreAlerts("No active NWS alerts for Midland, TX right now.", []).status, "correct");
     assert.equal(scoreAlerts("There is an active Dense Fog Advisory for Midland through 10 AM CST.", []).status, "wrong");

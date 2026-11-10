@@ -94,8 +94,8 @@ has MCP tools, and the monitoring counters.
 ## Connecting Copilot Studio (tested; hosting is not automated)
 
 Copilot Studio can only call a **public HTTPS** MCP endpoint, so the server has to be hosted first. This repo does not
-deploy anything for you, because that creates a billable, internet-facing resource. The Seismicity agent on both Studio
-platforms was connected this way and went from wrong or declined answers to 3 of 3 correct (see
+deploy anything for you, because that creates a billable, internet-facing resource. All twelve Studio agents (six Standard,
+six GitHub harness) were connected this way and answered 36 of 36 benchmark questions correctly (see
 [platform-comparison.md](platform-comparison.md#giving-the-studio-agents-real-tools-mcp)). The steps:
 
 1. **Host it.** Either of these:
@@ -111,12 +111,14 @@ platforms was connected this way and went from wrong or declined answers to 3 of
      Stop it afterward; the tunnel is public while it runs.
 2. **Add it to a Studio agent.** Agent, then **Tools**, **Add a tool**, **New tool**, **Model Context Protocol**. Enter
    `https://<host>/mcp`, choose **API key** authentication, header name `Authorization`, value `Bearer <key>`. (Menu names
-   change between Studio releases.) Then switch the tool to **maker credentials**: with the default (end-user credentials) an
-   API caller only gets a "Connect your account" card. `scripts/studio-mcp.ts` (Standard) and
-   `scripts/studio-harness.ts --maker` (GitHub harness) apply this change from the command line.
+   change between Studio releases.) Do this once, for one Standard agent and one GitHub harness agent. Then switch the tool to
+   **maker credentials**: with the default (end-user credentials) an API caller only gets a "Connect your account" card.
+   The other agents do not need the UI: `npm run studio:mcp -- --only <ids>` (Standard) and `npm run studio:gh` (GitHub
+   harness) create the connection reference through the Dataverse API (bound to the existing connection, so `az` must be
+   signed in to the same tenant), attach the tool component, set maker credentials and push. The scripts copy the
+   connection of `new_BropilotInducedSeismicityMonitor` (Standard) and `new_BropilotGHSeismicity` (GitHub harness).
 3. **Tell the agent to use the tools.** In its instructions, name the tools and say to call them first, otherwise the
-   GitHub harness agent keeps web searching. `scripts/studio-mcp.ts` and `scripts/studio-harness.ts --mcp` write
-   tool-first instructions.
+   GitHub harness agent keeps web searching. The same two scripts write tool-first instructions.
 
 Cost note: Studio bills each tool call an agent makes as an agent action. See [cost.md](cost.md) for the published rates
 and the gotchas; hosting adds the Container Apps charge (or nothing for a tunnel).

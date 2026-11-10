@@ -1,0 +1,21 @@
+﻿{
+  "connectorid": "c25b3a47-494e-46b4-9a39-25a7e02c81ea",
+  "name": "new_5Fbropilot-20data-20tools2",
+  "displayname": "Bropilot data tools2",
+  "description": "Live data tools: GitHub issues, NWS weather, USGS earthquakes, grid, renewables, MSRC, CISA KEV, EPSS, NVD.",
+  "connectorinternalid": "shared_new-5Fbropilot-20data-20tools2-5F7cb77b831fc1a5ba",
+  "openapidefinition": "connectors/new_5Fbropilot-20data-20tools2-c25b3a47-494e-46b4-9a39-25a7e02c81ea/openapidefinition.json",
+  "connectionparameters": "connectors/new_5Fbropilot-20data-20tools2-c25b3a47-494e-46b4-9a39-25a7e02c81ea/connectionparameters.json",
+  "connectionparametersets": null,
+  "policytemplateinstances": "connectors/new_5Fbropilot-20data-20tools2-c25b3a47-494e-46b4-9a39-25a7e02c81ea/policytemplateinstances.json",
+  "iconbrandcolor": null,
+  "iconblob": "connectors/new_5Fbropilot-20data-20tools2-c25b3a47-494e-46b4-9a39-25a7e02c81ea/iconblob.png",
+  "connectortype": 1,
+  "statecode": 0,
+  "statuscode": 1,
+  "ismanaged": false,
+  "componentstate": 0,
+  "createdon": "2026-11-10T19:16:07Z",
+  "modifiedon": "2026-11-10T19:16:13Z",
+  "versionnumber": 2735539
+}

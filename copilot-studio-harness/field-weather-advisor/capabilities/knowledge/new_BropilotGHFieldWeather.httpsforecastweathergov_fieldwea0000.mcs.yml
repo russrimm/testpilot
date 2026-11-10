@@ -1,5 +1,5 @@
 mcs.metadata:
-  componentName: https://forecast.weather.gov
+  componentName: "https://forecast.weather.gov"
   description: "Authoritative public source for the Field Operations Weather Advisor agent: Weather alerts & go/no-go flags for field sites. Searches information found on https://forecast.weather.gov"
 kind: KnowledgeSourceConfiguration
 source:

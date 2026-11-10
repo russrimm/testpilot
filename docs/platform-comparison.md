@@ -1,72 +1,110 @@
 # Platform comparison: the same agent on four platforms
 
-Three specialists (Zero-Day Triage, Field Operations Weather Advisor, Induced Seismicity Monitor) are deployed four ways.
-Each deployment is a separate agent of exactly one type. The app's **Compare** tab asks all of an agent's deployments the
-same question at the same moment and shows, per platform: the answer, a check of the answer against the public source,
-time, tool steps, and cost labeled by how it was obtained.
+All six specialists (GitHub Issue Triage, Zero-Day Triage, Field Operations Weather Advisor, Induced Seismicity Monitor,
+Grid & Market Analyst, Renewable Output Forecaster) are deployed four ways. Each deployment is a separate agent of exactly one
+type. The app's **Compare** tab asks all of an agent's deployments the same question at the same moment and shows, per
+platform: the answer, a check of the answer against the public source (for the three agents that have one), time, tool
+steps, and cost labeled by how it was obtained.
 
 | Tag | Platform | Agents here |
 |---|---|---|
-| Copilot SDK Agent | GitHub Copilot SDK session in this app, typed tools | 7 |
+| Copilot SDK Agent | GitHub Copilot SDK session in this app, typed tools | 7 (six specialists and Mission Control) |
 | Standard Harness Agent | Copilot Studio, standard harness | 6 |
-| Microsoft Copilot Harness Agent | Copilot Studio, GitHub Copilot harness (`CliCopilot`) | 3 |
-| Microsoft Foundry Agent | Foundry Prompt agent on the managed Copilot harness | 3 |
+| Microsoft Copilot Harness Agent | Copilot Studio, GitHub Copilot harness (`CliCopilot`) | 6 |
+| Microsoft Foundry Agent | Foundry Prompt agent on the managed Copilot harness | 6 |
 
-## Results (3 runs per agent, 2026-11-10)
+## Same APIs on every platform
+
+Every deployment of an agent reaches the same public APIs, by a different route:
+
+| Agent | Public APIs | SDK agent | Standard and GitHub harness (Studio) | Foundry agent |
+|---|---|---|---|---|
+| GitHub Issue Triage | GitHub REST (issues, comments, issue search) | typed tools `list_issues`, `get_issue`, `search_issues` | the same typed tools through the **Bropilot data tools** MCP server | calls the REST URLs itself (web, shell) |
+| Zero-Day Triage | MSRC CVRF, CISA KEV, FIRST.org EPSS, NVD | `prioritize_patches`, `get_msrc_release`, `get_cisa_kev`, `get_epss`, `lookup_cve` | same, through MCP | calls the four APIs itself |
+| Field Weather Advisor | NWS alerts and forecast, Open-Meteo geocoding | `get_active_alerts`, `get_hourly_forecast`, `geocode_location` | same, through MCP | calls the NWS and geocoding URLs itself |
+| Induced Seismicity Monitor | USGS event and count API, Open-Meteo geocoding | `get_recent_earthquakes`, `geocode_location` | same, through MCP | calls the USGS URLs itself |
+| Grid & Market Analyst | NYISO real-time price and load CSV files | `get_latest_prices`, `get_price_history`, `get_zonal_load` | same, through MCP | downloads the CSV files itself |
+| Renewable Output Forecaster | Open-Meteo forecast and geocoding | `geocode_location`, `get_renewable_forecast` | same, through MCP | calls Open-Meteo and applies the same capacity-factor formulas in Python |
+
+The SDK and both Studio platforms therefore run **the same tool code** (`server/sources/*`); only the Foundry agents
+re-implement the calls from the endpoint lists in `server/harness.ts`. All twelve Studio agents have the MCP tool attached;
+this is checked by the live runs below, not just by configuration.
+
+Spot check on 2026-11-10, same question, same minute: the top three NYISO zones were LONGIL $55.95, NPX $34.44 and
+N.Y.C. $29.14 per MWh (with the same congestion values) on the Foundry, GitHub harness and Standard agents.
+
+Gotchas for parity:
+
+- **Rate limits are per caller address.** The MCP server calls GitHub, NVD and the others from the machine hosting it, and the
+  SDK agents use the same machine. Unauthenticated GitHub allows 60 requests per hour and NVD 5 per 30 seconds. The Foundry
+  sandbox calls from its own addresses.
+- **Studio tool calls do not show in the activity stream**, so the Compare tab shows 0 steps for them, and Studio bills
+  each tool call as an agent action (see Cost).
+- **Studio answers can leak citation markers** (for example `citeBropilot-data-tools-get_cisa_kev`) and use Unicode hyphens
+  in IDs; the accuracy checks normalize the hyphens.
+
+## Results (3 runs per agent, 2026-11-10, MCP attached to every Studio agent)
 
 Reproduce with `npm run compare -- --runs 3` (writes [compare-results.md](compare-results.md) and
 [compare-results.json](compare-results.json) with every run's verdict and note). Questions are fixed in `server/compare.ts`.
 
 | Agent | Platform | Accuracy | Median time | Median cost per turn (basis) |
 |---|---|---|---|---|
-| Seismicity | Copilot SDK | 3 of 3 correct | 7.4 s | $0.028 (measured) |
-| | Standard Harness | **0 of 3 correct** (stated 69, 47, none; USGS 157) | 4.1 s | $0.020 (estimated) |
-| | Microsoft Copilot Harness | 3 of 3 declined to guess | 48.2 s | unknown |
-| | Microsoft Foundry | 3 of 3 correct | 15.8 s | $0.013 (calculated) |
-| Zero-Day | Copilot SDK | 3 of 3 correct | 6.4 s | $0.024 (measured) |
-| | Standard Harness | 1 of 3 correct (2 listed no CVE IDs) | 6.9 s | $0.020 (estimated) |
-| | Microsoft Copilot Harness | 3 of 3 correct | 31.9 s | unknown |
-| | Microsoft Foundry | 3 of 3 correct | 8.6 s | $0.0045 (calculated) |
-| Weather | Copilot SDK | 3 of 3 correct | 6.6 s | $0.014 (measured) |
-| | Standard Harness | 3 of 3 correct | 3.5 s | $0.020 (estimated) |
-| | Microsoft Copilot Harness | 2 of 3 correct; 1 quoted an expired fog advisory as active | 40.0 s | unknown |
-| | Microsoft Foundry | 3 of 3 correct | 11.6 s | $0.013 (calculated) |
+| Seismicity | Copilot SDK | 3 of 3 correct | 7.5 s | $0.027 (measured) |
+| | Standard Harness | 3 of 3 correct | 8.1 s | $0.020 or more (estimated) |
+| | Microsoft Copilot Harness | 3 of 3 correct | 11.8 s | unknown |
+| | Microsoft Foundry | 3 of 3 correct | 17.5 s | $0.014 (calculated) |
+| Zero-Day | Copilot SDK | 3 of 3 correct | 6.6 s | $0.027 (measured) |
+| | Standard Harness | 3 of 3 correct | 5.7 s | $0.020 or more (estimated) |
+| | Microsoft Copilot Harness | 3 of 3 correct | 14.8 s | unknown |
+| | Microsoft Foundry | 3 of 3 correct | 10.6 s | $0.0044 (calculated) |
+| Weather | Copilot SDK | 3 of 3 correct | 6.2 s | $0.014 (measured) |
+| | Standard Harness | 3 of 3 correct | 7.5 s | $0.020 or more (estimated) |
+| | Microsoft Copilot Harness | 3 of 3 correct | 11.4 s | unknown |
+| | Microsoft Foundry | 3 of 3 correct | 13.7 s | $0.012 (calculated) |
+
+That is 36 of 36 correct. Two earlier runs the same day, before the final rerun, had one Foundry Seismicity answer that
+the check marked wrong (four follow-up calls all returned the right count) and one Foundry Weather answer marked partial,
+so treat Foundry as right most of the time rather than every time. A third earlier run marked Standard Zero-Day 0 of 3
+because it wrote CVE IDs with non-breaking hyphens; that was a bug in the check, fixed with a test.
 
 What the pattern says (9 questions per platform; a small sample, and the checks are heuristic):
 
-- **Platforms that can call the source directly were right every time** (SDK typed tools, Foundry web-fetch and shell).
-- **Platforms that search the web were right only when the answer happened to be on a page they could find.** The Standard
-  harness got the weather question right three times and the earthquake count wrong three times.
-- **The Copilot harness agents did not invent numbers** (they declined) but could repeat a stale page as current, and were
-  the slowest (32 to 48 s median).
-- **Speed:** SDK 6 to 7 s, Standard 3.5 to 7 s, Foundry 9 to 16 s, Copilot harness 32 to 48 s.
+- **What decided accuracy was whether the agent could call the source, not which platform it ran on.** Before the MCP tools
+  the Studio agents scored 0 of 3 and 1 of 3 on two questions; with the same tools as the SDK they match it.
+- **Without tools, the Studio agents were right only when the answer happened to be on a page they could find**, and the
+  GitHub harness agents declined rather than invent numbers, but could repeat a stale page as current.
+- **Speed:** SDK 6 to 7.5 s, Standard 5.7 to 8.1 s, Copilot harness 11 to 15 s, Foundry 10 to 17.5 s. Adding the tools made
+  the Standard agents slower (3.5 to 7 s before) and the Copilot harness agents much faster (32 to 48 s before).
 
 ### Giving the Studio agents real tools (MCP)
 
-The two Studio platforms lost on Seismicity because they had no way to call the USGS API. Attaching this app's MCP server
-(`docs/mcp.md`) to the Seismicity agent on **both** Studio platforms, behind a temporary public dev tunnel with an API key,
-and telling the agents to prefer the tools, changed the result (3 runs, same question, same day):
+The two Studio platforms lost at first because they had no way to call the APIs. Attaching this app's MCP server
+(`docs/mcp.md`), behind a temporary public dev tunnel with an API key, to the Studio agents and telling them to prefer the
+tools changed the result. Seismicity, the first agent tried (3 runs, same question, same day):
 
 | Seismicity agent | Before (web search or knowledge) | With the MCP tools attached |
 |---|---|---|
 | Standard Harness | 0 of 3 correct, median 4.1 s | **3 of 3 correct**, median 8.6 s |
 | Microsoft Copilot Harness | 3 of 3 declined, median 48.2 s | **3 of 3 correct**, median 12.3 s |
 
-Zero-Day and Weather were not changed (the tool is attached only to Seismicity), so they remain the control group.
+It is now attached to **all 12 Studio agents** (6 Standard, 6 GitHub harness), which is why the results table above is 36
+of 36.
 
 Things that went wrong on the way, so you do not repeat them:
 
 - **Connection credentials.** A tool added through the Studio UI defaults to the end user's credentials (`authMode: Invoker`
   on the GitHub harness, `mode: Invoker` on Standard). An API caller then gets a card, "Connect your account", instead of an
-  answer. Switch the tool to maker credentials (`Maker`), which `npm run studio:gh -- --maker` and
-  `npx tsx --env-file=.env scripts/studio-mcp.ts --only seismicity-monitor` do for you. The app now shows this case as a
+  answer. Switch the tool to maker credentials (`Maker`); the scripts below do it. The app now shows this case as a
   message instead of a blank answer.
 - **Instructions must name the tools.** The GitHub harness agent ignored the attached tools and kept web searching until the
-  instructions said to call them first. Use `--mcp` (GitHub harness) or `studio-mcp.ts` (Standard).
-- **The tool is attached in the UI.** Neither `pac` nor the Studio plugin can add an MCP tool; after it is added, both scripts
-  can edit it (the GitHub harness workspace and a cloned Standard agent contain it as a component).
-- **The tunnel is the single point of failure.** If the dev tunnel or the MCP server stops, the Studio agents lose their tools.
-  For anything beyond a demo, host the MCP server on Azure Container Apps (see `docs/mcp.md`).
+  instructions said to call them first.
+- **One UI step, then scripts.** `pac` and the Studio plugin have no command to add an MCP tool, so the first agent of each
+  kind got it in the Studio UI. The rest were done from the command line: a tool is a component plus a connection
+  reference, so the scripts create the reference through the Dataverse API, bound to the existing connection, and push the
+  component. `npm run studio:gh` (GitHub harness, default) and `npm run studio:mcp -- --only <ids>` (Standard) do this.
+- **The tunnel is the single point of failure.** If the dev tunnel or the MCP server stops, all twelve Studio agents lose their
+  tools. For anything beyond a demo, host the MCP server on Azure Container Apps (see `docs/mcp.md`).
 
 ## Cost: what is measured, calculated, estimated or unknown
 

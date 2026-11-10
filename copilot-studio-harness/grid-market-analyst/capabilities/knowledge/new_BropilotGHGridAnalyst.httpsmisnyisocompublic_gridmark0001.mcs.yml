@@ -1,0 +1,7 @@
+mcs.metadata:
+  componentName: "https://mis.nyiso.com/public/"
+  description: "Authoritative public source for the Grid & Market Analyst agent: Live NYISO prices, congestion and load by zone. Searches information found on https://mis.nyiso.com/public/"
+kind: KnowledgeSourceConfiguration
+source:
+  kind: WebsiteKnowledgeSource
+  siteUrl: "https://mis.nyiso.com/public/"

@@ -1,0 +1,7 @@
+mcs.metadata:
+  componentName: "https://github.com"
+  description: "Authoritative public source for the GitHub Issue Triage agent: Triage, group and prioritize issues in any public repo. Searches information found on https://github.com"
+kind: KnowledgeSourceConfiguration
+source:
+  kind: WebsiteKnowledgeSource
+  siteUrl: "https://github.com"

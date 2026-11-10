@@ -1,0 +1,7 @@
+mcs.metadata:
+  componentName: Bropilot data tools
+kind: McpTool
+authMode: Maker
+connectionReference: new_BropilotGHIssueTriage.cr.shared_new-5fbropilo.11a52273be6548caa15b45fd2f47cfa4
+connectorId: /providers/Microsoft.PowerApps/apis/shared_new-5fbropilot-20data-20tools2-5f7cb77b831fc1a5ba
+operationId: InvokeServer

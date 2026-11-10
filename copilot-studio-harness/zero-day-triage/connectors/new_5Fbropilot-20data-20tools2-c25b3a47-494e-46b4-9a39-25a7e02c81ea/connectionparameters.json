@@ -1,0 +1,13 @@
+﻿{
+  "api_key": {
+    "type": "securestring",
+    "uiDefinition": {
+      "displayName": "Authorization",
+      "description": "The API Key for this connector",
+      "constraints": {
+        "required": "true",
+        "clearText": false
+      }
+    }
+  }
+}

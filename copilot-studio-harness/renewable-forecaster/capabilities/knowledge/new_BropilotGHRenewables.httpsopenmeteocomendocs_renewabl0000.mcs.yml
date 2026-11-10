@@ -1,0 +1,7 @@
+mcs.metadata:
+  componentName: "https://open-meteo.com/en/docs"
+  description: "Authoritative public source for the Renewable Output Forecaster agent: Weather-driven solar & wind forecasts for any site. Searches information found on https://open-meteo.com/en/docs"
+kind: KnowledgeSourceConfiguration
+source:
+  kind: WebsiteKnowledgeSource
+  siteUrl: "https://open-meteo.com/en/docs"

@@ -1,15 +1,21 @@
-// Updates the STANDARD Copilot Studio agents that already have the Bropilot MCP server attached as a tool (added in the
-// Studio UI): clones the live agent, writes the tool-first instructions, switches the MCP tool to maker credentials
-// (authMode Invoker asks every caller to "Connect your account", which API callers cannot do), pushes and publishes.
+// Updates the STANDARD Copilot Studio agents with the Bropilot MCP server as a tool. An agent that lacks the tool gets it
+// attached (the connection of the seismicity agent, created once in the Studio UI, is reused). For every agent it clones
+// the live agent, writes the tool-first instructions, sets the MCP tool to maker credentials (authMode Invoker asks every
+// caller to "Connect your account", which API callers cannot do), pushes and publishes.
 //   npx tsx --env-file=.env scripts/studio-mcp.ts --only seismicity-monitor
 //   npx tsx --env-file=.env scripts/studio-mcp.ts --only seismicity-monitor --no-publish
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agents } from "../server/agents.js";
 import { studioSchemaName } from "../server/studioNames.js";
 import { studioInstructionsFor } from "../server/prompts.js";
+import { ensureRef, templateRef, type ConnectionRef } from "./studio-dataverse.js";
+
+/** An agent that already has the MCP tool attached and bound (created in the Studio UI); the others copy its connection. */
+const TEMPLATE_SCHEMA = "new_BropilotInducedSeismicityMonitor";
+let template: ConnectionRef | undefined;
 
 const MAX_INSTRUCTIONS = 8000;
 const args = process.argv.slice(2);
@@ -43,6 +49,36 @@ for (const id of only) {
     writeFileSync(agentPath, lines.join("\n"));
 
     const toolsDir = join(dir, "agents");
+    mkdirSync(toolsDir, { recursive: true });
+    const hasMcp = () => readdirSync(toolsDir).some((n) => n.endsWith(".mcs.yml") && /ModelContextProtocolMetadata/.test(readFileSync(join(toolsDir, n), "utf8")));
+    if (!hasMcp()) {
+      // Created by copying the connection of an agent that already has the tool (made once in the Studio UI).
+      template ??= await templateRef(TEMPLATE_SCHEMA);
+      const reference = await ensureRef(schema, template, TEMPLATE_SCHEMA);
+      const description = "Live data tools: GitHub issues, NWS weather, USGS earthquakes, grid, renewables, MSRC, CISA KEV, EPSS, NVD.";
+      writeFileSync(
+        join(toolsDir, "topic.Bropilotdatatools.mcs.yml"),
+        [
+          "mcs.metadata:",
+          "  componentName: Bropilot data tools",
+          `  description: ${JSON.stringify(description)}`,
+          "kind: TaskDialog",
+          "modelDisplayName: Bropilot data tools",
+          `modelDescription: ${JSON.stringify(description)}`,
+          "action:",
+          "  kind: InvokeExternalAgentTaskAction",
+          `  connectionReference: ${reference}`,
+          "  connectionProperties:",
+          "    mode: Maker",
+          "",
+          "  operationDetails:",
+          "    kind: ModelContextProtocolMetadata",
+          "    operationId: InvokeServer",
+          "",
+        ].join("\n"),
+      );
+      console.log(`attached the MCP tool to ${id}`);
+    }
     let tools = 0;
     for (const f of readdirSync(toolsDir).filter((n) => n.endsWith(".mcs.yml"))) {
       const p = join(toolsDir, f);
@@ -51,7 +87,7 @@ for (const id of only) {
       writeFileSync(p, src.replace(/^(\s*mode:\s*).*$/m, "$1Maker"));
       tools++;
     }
-    if (!tools) throw new Error(`${id}: the live agent has no MCP tool attached; add it in Copilot Studio first.`);
+    if (!tools) throw new Error(`${id}: no MCP tool could be attached.`);
 
     console.log(`push ${schema} (${text.length} chars of instructions, ${tools} MCP tool set to maker credentials)`);
     console.log(last(pac("copilot", "push", "--project-dir", dir), 2));

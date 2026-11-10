@@ -15,14 +15,16 @@ fetched.
 | Energy | Renewable Output Forecaster | Open-Meteo irradiance and 100 m wind, converted to indicative solar/wind capacity factors |
 | Cross-industry | **Mission Control** (orchestrator) | No data tools of its own: delegates to the six specialists above (each its own session, in parallel) and merges their live answers into one brief with a per-specialist cost table. Copilot SDK only |
 
-**Microsoft Foundry managed Copilot harness agents:** three specialists (Zero-Day Triage, Field Weather Advisor, Induced
-Seismicity Monitor) are also deployed as Foundry Prompt agents on the Copilot harness, which call the live APIs themselves
-with the harness's web tool and shell. Their numbers matched USGS and the SDK agent in live tests. See
+**Microsoft Foundry managed Copilot harness agents:** all six specialists are also deployed as Foundry Prompt agents on the
+Copilot harness, which call the same live APIs themselves with the harness's web tool and shell. Their numbers matched
+USGS and the SDK agent in live tests. See
 [docs/harness.md](docs/harness.md) (source in `foundry-harness/`, regenerate with `npm run harness:generate`).
 
-**Modern Copilot Studio agents (GitHub Copilot harness):** the same three specialists are also published as modern
-Copilot Studio agents (`authoringModel: CliCopilot`) named *Bropilot GH Zero-Day / Field Weather / Seismicity*, alongside the
-six standard-harness agents. See [docs/studio-harness.md](docs/studio-harness.md) (create with `npm run studio:gh`).
+**Modern Copilot Studio agents (GitHub Copilot harness):** the same six specialists are also published as modern
+Copilot Studio agents (`authoringModel: CliCopilot`) named *Bropilot GH ...*, alongside the six standard-harness
+agents. Every Studio agent calls the same typed tools as the SDK agents through the MCP server. See
+[docs/studio-harness.md](docs/studio-harness.md) (create with `npm run studio:gh`) and the
+[API parity table](docs/platform-comparison.md#same-apis-on-every-platform).
 
 Agents cite sources and data timestamps, and report tool errors instead of guessing. Outputs are informational, not
 operational or financial advice; the weather and seismicity thresholds are general screening rules, not site procedures.
@@ -114,14 +116,15 @@ npx tsx scripts/studio.ts --deploy --only github-triage      # one agent
 npm run studio:delete                                        # remove the agents and their solutions
 ```
 
-How the Studio versions get live data: Studio agents can't call this app's TypeScript tools, so they use Copilot
-Studio's built-in web search, pointed at the same authoritative sources (`studioSources` in `server/agents.ts`) and
-instructed to report only what they find, with URLs and timestamps. This is less precise than the typed tools: a test
-question to the Studio seismicity agent returned 38 events where USGS's count was 158, so verify its figures.
-To give Studio agents the exact same tools, host the MCP server on a public HTTPS endpoint and add it as a tool in Studio
-(steps in [docs/mcp.md](docs/mcp.md)). Tested on the Seismicity agent on both Studio platforms: 0 of 3 correct became
-3 of 3 ([results](docs/platform-comparison.md#giving-the-studio-agents-real-tools-mcp)). `npm run studio:mcp -- --only <id>`
-switches a Standard agent's MCP tool to maker credentials and writes tool-first instructions.
+How the Studio versions get live data: Studio agents can't call this app's TypeScript tools directly, so they call them
+through the MCP server ([docs/mcp.md](docs/mcp.md)), which must be hosted on a public HTTPS endpoint (a temporary dev
+tunnel, in the current setup). All 12 Studio agents have it attached, and 36 of 36 benchmark answers were correct
+([results](docs/platform-comparison.md#giving-the-studio-agents-real-tools-mcp)). Without it they only had Studio's
+built-in web search over the sources in `studioSources` (`server/agents.ts`), which was less precise: a test question to
+the Studio seismicity agent returned 38 events where USGS's count was 158.
+`npm run studio:mcp -- --only <ids>` (Standard agents) and `npm run studio:gh` (GitHub harness agents) attach the tool,
+switch it to maker credentials and write the tool-first instructions. If the tunnel or MCP server is down, the Studio
+agents lose their tools.
 
 Notes:
 - Copilot Studio parses `{...}` in instructions as Power Fx; the generator fails fast if any appear. Instructions are

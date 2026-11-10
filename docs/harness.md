@@ -1,6 +1,6 @@
 # Microsoft Foundry managed Copilot harness agents
 
-Three of the specialists also exist as **Prompt agents on the Foundry-managed Copilot harness** (`kind: prompt`,
+Six of the specialists also exist as **Prompt agents on the Foundry-managed Copilot harness** (`kind: prompt`,
 `harness.type: microsoft_copilot_preview`, "Microsoft Copilot Brain+Hand"). They are a third deployment next to the
 Copilot SDK app and Copilot Studio, and they are the first one that has a real tool-using runtime inside Microsoft's
 cloud: the harness gives the model a **web** tool and a **shell** in a managed sandbox, so the agent calls the live public
@@ -11,6 +11,9 @@ APIs itself instead of guessing from web search (Copilot Studio) or using this a
 | `zero-day-triage-harness` | Zero-Day Triage | web, shell | CISA KEV JSON, MSRC CVRF, FIRST.org EPSS, NVD |
 | `field-weather-advisor-harness` | Field Operations Weather Advisor | web | Open-Meteo geocoding, NWS points, hourly forecast and alerts |
 | `seismicity-monitor-harness` | Induced Seismicity Monitor | web, shell | USGS event and count APIs, Open-Meteo geocoding |
+| `github-triage-harness` | GitHub Issue Triage | web, shell | GitHub REST issues, issue comments and issue search |
+| `grid-market-analyst-harness` | Grid & Market Analyst | web, shell | NYISO real-time zonal LBMP and load CSV files |
+| `renewable-forecaster-harness` | Renewable Output Forecaster | web, shell | Open-Meteo geocoding and hourly forecast (capacity factors computed with the same formulas as the typed tool) |
 
 Filesystem read/write and sub-agents are disabled. No connections, MCP servers or Toolboxes are attached.
 

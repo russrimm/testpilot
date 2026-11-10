@@ -26,12 +26,16 @@ const getJson = async <T>(url: string): Promise<T> => {
   return (await res.json()) as T;
 };
 
+/** Models often write hyphens as Unicode dashes (for example the non-breaking hyphen in CVE‑2026‑1234); compare them as plain text. */
+export const plain = (text: string) => text.replace(/[\u2010-\u2015\u2212]/g, "-").replace(/[\u00a0\u202f]/g, " ");
+
 export const numbersIn = (text: string) => [...text.replace(/(\d),(\d{3})/g, "$1$2").matchAll(/\b\d+(?:\.\d+)?\b/g)].map((m) => Number(m[0]));
 
 const PERMIAN = "minlatitude=30.5&maxlatitude=33.5&minlongitude=-105&maxlongitude=-100&minmagnitude=2";
 
 /** Pure scoring of a seismicity answer against the USGS count. Exported for tests. */
-export function scoreCount(answer: string, truthCount: number): { status: VerdictStatus; note: string } {
+export function scoreCount(rawAnswer: string, truthCount: number): { status: VerdictStatus; note: string } {
+  const answer = plain(rawAnswer);
   const tol = Math.max(3, Math.round(truthCount * 0.02));
   const near = numbersIn(answer).filter((n) => Number.isInteger(n) && Math.abs(n - truthCount) <= tol);
   if (near.length) return { status: "correct", note: `The answer's ${near[0]} is within ${tol} of USGS's ${truthCount} (the window moves while the agents run).` };
@@ -42,7 +46,8 @@ export function scoreCount(answer: string, truthCount: number): { status: Verdic
 }
 
 /** Pure scoring of a KEV answer against the newest catalog entries. Exported for tests. */
-export function scoreKev(answer: string, newestIds: string[]): { status: VerdictStatus; note: string } {
+export function scoreKev(rawAnswer: string, newestIds: string[]): { status: VerdictStatus; note: string } {
+  const answer = plain(rawAnswer);
   const ids = [...new Set((answer.match(/CVE-\d{4}-\d{4,}/gi) ?? []).map((s) => s.toUpperCase()))];
   if (!ids.length) return DECLINE.test(answer) ? { status: "declined", note: "No CVE listed; the agent said it could not find them." } : { status: "wrong", note: "The answer lists no CVE IDs." };
   const inTop = ids.filter((id) => newestIds.includes(id));

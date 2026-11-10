@@ -3,14 +3,20 @@
 //   npx tsx scripts/studio-harness.ts --push     -> also push the workspaces to the environment, then pull
 //   npx tsx scripts/studio-harness.ts --publish  -> also publish each agent
 //   --only seismicity-monitor                    -> limit every step to the named source agents (comma separated)
-//   --mcp                                        -> write the instructions for agents that have the Bropilot MCP tool attached
-//   --maker                                      -> switch the agents' MCP tools to maker credentials (authMode: Maker)
+//   --no-mcp                                     -> legacy setup without the Bropilot MCP tool (knowledge search only). By default every
+//                                                   agent gets the MCP tool (copying the connection of new_BropilotGHSeismicity, which was
+//                                                   created once in the Studio UI), maker credentials and tool-first instructions.
 // Workspaces live in copilot-studio-harness/<agent>/ (the .mcs/ folder is git-ignored by pac and must never be printed).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgent } from "../server/agents.js";
 import { studioGhAgents, studioGhInstructionsFor } from "../server/harness.js";
+import { ensureRef, templateRef, type ConnectionRef } from "./studio-dataverse.js";
+
+/** An agent that already has the MCP tool attached and bound (created in the Studio UI); the others copy its connection. */
+const TEMPLATE_SCHEMA = "new_BropilotGHSeismicity";
+let template: ConnectionRef | undefined;
 
 const ROOT = join(import.meta.dirname, "..", "copilot-studio-harness");
 const ENVIRONMENT = process.env.STUDIO_ENVIRONMENT_ID;
@@ -19,6 +25,7 @@ const MAX_INSTRUCTIONS = 8000;
 const args = process.argv.slice(2);
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",") : null;
 const selected = studioGhAgents.filter((a) => !only || only.includes(a.sourceId));
+const mcp = !args.includes("--no-mcp");
 if (!ENVIRONMENT) throw new Error("Set STUDIO_ENVIRONMENT_ID (run with tsx --env-file=.env).");
 
 const pac = (...a: string[]) => execFileSync("pac", a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -35,7 +42,7 @@ for (const a of selected) {
     console.log(`init ${a.displayName}`);
     pac("copilot", "init", "--name", a.displayName, "--environment", ENVIRONMENT, "--project-dir", dir, "--publisher-prefix", PREFIX, "--authoring-mode", "cli-copilot", "--instructions", `You are the ${source.name} agent.`);
   }
-  const text = studioGhInstructionsFor(a.sourceId, args.includes("--mcp"));
+  const text = studioGhInstructionsFor(a.sourceId, mcp);
   if (text.length > MAX_INSTRUCTIONS) throw new Error(`${a.dir}: instructions are ${text.length} chars (limit ${MAX_INSTRUCTIONS})`);
   if (/[{}]/.test(text)) throw new Error(`${a.dir}: instructions contain braces, which Copilot Studio parses as Power Fx`);
 
@@ -78,7 +85,21 @@ for (const a of selected) {
       ].join("\n"),
     );
   });
-  if (args.includes("--maker")) {
+  if (mcp) {
+    const toolsDir = join(dir, "capabilities", "tools");
+    const attached = existsSync(toolsDir) && readdirSync(toolsDir).some((f) => /^kind:\s*McpTool/m.test(readFileSync(join(toolsDir, f), "utf8")));
+    if (!attached) {
+      template ??= await templateRef(TEMPLATE_SCHEMA);
+      const reference = await ensureRef(schema, template, TEMPLATE_SCHEMA);
+      mkdirSync(toolsDir, { recursive: true });
+      writeFileSync(
+        join(toolsDir, "Bropilotdatatools_mcp.mcs.yml"),
+        ["mcs.metadata:", "  componentName: Bropilot data tools", "kind: McpTool", "authMode: Maker", `connectionReference: ${reference}`, `connectorId: ${template.connectorid}`, "operationId: InvokeServer", ""].join("\n"),
+      );
+      console.log(`attached the MCP tool to ${a.dir}`);
+    }
+  }
+  if (mcp) {
     const toolsDir = join(dir, "capabilities", "tools");
     for (const f of existsSync(toolsDir) ? readdirSync(toolsDir).filter((n) => n.endsWith(".mcs.yml")) : []) {
       const p = join(toolsDir, f);
