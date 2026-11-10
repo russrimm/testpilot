@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { VERTICALS, streamChat, type AgentInfo, type ChatMessage, type Runtime, type StudioStatus, type Vertical } from "./api";
+import { RUNTIME_LABEL, VERTICALS, streamChat, type AgentInfo, type ChatMessage, type Runtime, type StudioStatus, type Vertical } from "./api";
 import { Markdown } from "./Markdown";
 import { Monitor } from "./Monitor";
 
@@ -79,15 +79,17 @@ export function App() {
         </div>
         <div className="header-right">
           <div className="segmented" role="group" aria-label="Agent runtime">
-            <button className={runtime === "sdk" ? "active" : ""} onClick={() => setRuntime("sdk")}>Copilot SDK</button>
-            <button className={runtime === "studio" ? "active" : ""} onClick={() => setRuntime("studio")} disabled={!studio.configured} title={studio.configured ? "Chat with the published Copilot Studio agents" : "Set STUDIO_* in .env"}>Copilot Studio</button>
+            <button className={runtime === "sdk" ? "active" : ""} onClick={() => setRuntime("sdk")} title={RUNTIME_LABEL.sdk}>Copilot SDK</button>
+            <button className={runtime === "studio" ? "active" : ""} onClick={() => setRuntime("studio")} disabled={!studio.configured} title={studio.configured ? `Chat with the ${RUNTIME_LABEL.studio}s published in Copilot Studio` : "Set STUDIO_* in .env"}>Standard Harness</button>
+            <button className={runtime === "studio-gh" ? "active" : ""} onClick={() => setRuntime("studio-gh")} disabled={!studio.configured} title={studio.configured ? `Chat with the ${RUNTIME_LABEL["studio-gh"]}s published in Copilot Studio` : "Set STUDIO_* in .env"}>Copilot Harness</button>
+            <button className={runtime === "foundry" ? "active" : ""} onClick={() => setRuntime("foundry")} title={`Chat with the ${RUNTIME_LABEL.foundry}s in your Foundry project (through azd)`}>Foundry</button>
           </div>
-          {runtime === "studio" && studio.configured && (studio.signedIn
+          {(runtime === "studio" || runtime === "studio-gh") && studio.configured && (studio.signedIn
             ? <span className="pill ok" title={studio.user}>Signed in</span>
             : <button className="signin" onClick={signIn} disabled={signingIn}>{signingIn ? "Check your browser…" : "Sign in to Copilot Studio"}</button>)}
           <label>
             Model
-            <select value={model} onChange={(e) => setModel(e.target.value)} disabled={runtime === "studio"}>
+            <select value={model} onChange={(e) => setModel(e.target.value)} disabled={runtime !== "sdk"}>
               <option value="">Default</option>
               {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
@@ -114,6 +116,9 @@ export function App() {
                   <h3>{a.name}</h3>
                   <p>{a.tagline}</p>
                   <small>{VERTICAL_LABEL[a.vertical]} · {a.tools.length} {a.tools.length === 1 ? "tool" : "tools"}</small>
+                  <div className="tags" aria-label="Deployments">
+                    {a.deployments.map((d) => <span key={d.runtime} className={`runtime-tag ${d.runtime} ${d.runtime === runtime ? "on" : ""}`}>{d.label}</span>)}
+                  </div>
                 </div>
               </button>
             ))}
@@ -169,23 +174,25 @@ function Chat({ agent, model, runtime, studioReady }: { agent: AgentInfo; model:
     }
   }, [agent.id, busy, conversationId, model, runtime]);
 
-  const studioUnavailable = runtime === "studio" && agent.studio === false;
-  const blocked = runtime === "studio" && (!studioReady || studioUnavailable);
+  const deployment = agent.deployments.find((d) => d.runtime === runtime);
+  const studioUnavailable = !deployment;
+  const needsStudio = runtime === "studio" || runtime === "studio-gh";
+  const blocked = studioUnavailable || (needsStudio && !studioReady);
 
   return (
     <div className="chat">
       <div className="agent-head">
-        <h2>{agent.icon} {agent.name} <span className={`runtime-tag ${runtime}`}>{runtime === "studio" ? "Copilot Studio" : "Copilot SDK"}</span></h2>
+        <h2>{agent.icon} {agent.name} <span className={`runtime-tag ${runtime} on`} title={deployment?.ref ?? undefined}>{RUNTIME_LABEL[runtime]}</span></h2>
         <p>{agent.description}</p>
         <div className="chips">
-          {runtime === "studio"
-            ? <span className="chip" title="Published agent in your Power Platform environment">{agent.studioSchemaName}</span>
+          {deployment?.ref
+            ? <span className="chip" title={runtime === "foundry" ? "Agent in your Foundry project" : "Published agent in your Power Platform environment"}>{deployment.ref}</span>
             : agent.tools.map((t) => <span key={t.name} className="chip" title={t.description}>{t.name}</span>)}
         </div>
       </div>
       <div className="messages">
         {studioUnavailable
-          ? <div className="notice">{agent.name} orchestrates the other agents and runs only in the Copilot SDK runtime. Switch to Copilot SDK (top right) to use it.</div>
+          ? <div className="notice">{agent.name} has no {RUNTIME_LABEL[runtime]}. Available as: {agent.deployments.map((d) => d.label).join(", ")}. Switch runtime (top right) to use it.</div>
           : blocked && <div className="notice">Sign in to Copilot Studio (top right) to chat with the published agent.</div>}
         {messages.length === 0 && (
           <div className="samples">

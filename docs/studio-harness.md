@@ -45,8 +45,21 @@ Requires `pac` 2.14 or later signed in to the environment and `STUDIO_ENVIRONMEN
 print it). To remove an agent: `pac copilot delete --bot <schema name> --confirm`, then delete its solution.
 
 Chat from code with `StudioRuntime.chatBySchema(conversationId, key, schemaName, message, emit, signal)`
-(`server/studio.ts`); it uses the same sign-in as the app's Copilot Studio toggle. The web UI toggle is not extended to
-these agents.
+(`server/studio.ts`), or from the app: choose **Copilot Harness** in the header switch. The agent shows the
+**Microsoft Copilot Harness Agent** tag.
+
+## Live comparison (2026-11-10, same question through the app)
+
+"Any weather alerts for Midland, TX in the next 24 hours?" through all three Copilot Studio/Foundry runtimes:
+
+| Tag | Answer | Correct? |
+|---|---|---|
+| Standard Harness Agent | No active alerts (4 s) | yes, NWS had 0 |
+| Microsoft Foundry Agent | No active alerts, no thunderstorms (24 s) | yes |
+| **Microsoft Copilot Harness Agent** | **Reported an active Dense Fog Advisory through 10 AM CST** (36 s) | **no**: NWS `alerts/active?point=` returned 0; the advisory had expired, so the agent used a stale page and presented it as current |
+
+This is why the instructions say to give a verification URL: a knowledge-search agent can quote an expired page. Treat its
+alerts as a lead to check, not a source of truth, until it has a real tool.
 
 ## Proof (live, 2026-11-09)
 

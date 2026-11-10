@@ -1,11 +1,12 @@
 import { appendFile, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { agents } from "./agents.js";
+import type { RuntimeKind } from "./deployments.js";
 import { hooks, type McpCall, type UpstreamCall } from "./hooks.js";
 import { nyDate } from "./sources/nyiso.js";
 import type { StreamEvent } from "./sessions.js";
 
-export type Runtime = "sdk" | "studio";
+export type Runtime = RuntimeKind;
 export type TurnStatus = "ok" | "error" | "aborted";
 export type Level = "critical" | "warning" | "info";
 export type SourceStatus = "up" | "degraded" | "down" | "unknown";
@@ -327,7 +328,7 @@ export class Telemetry {
       return { name, calls: xs.length, errors, errorRate: round((errors / xs.length) * 100, 1), avgMs: Math.round(mean(d)), p95Ms: pct(d, 95) };
     }).sort((a, b) => b.calls - a.calls);
 
-    const runtimeRows = (["sdk", "studio"] as Runtime[]).map((r) => {
+    const runtimeRows = (["sdk", "studio", "studio-gh", "foundry"] as Runtime[]).map((r) => {
       const ts = turns.filter((t) => t.runtime === r);
       const f = ts.filter((t) => t.status !== "aborted");
       return {

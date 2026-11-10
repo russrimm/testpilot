@@ -27,6 +27,20 @@ six standard-harness agents. See [docs/studio-harness.md](docs/studio-harness.md
 Agents cite sources and data timestamps, and report tool errors instead of guessing. Outputs are informational, not
 operational or financial advice; the weather and seismicity thresholds are general screening rules, not site procedures.
 
+**Deployment tags.** Every agent in the gallery shows which kind of agent each deployment is, and the header switch chats
+with that deployment (it needs the matching setup, see the linked docs):
+
+| Tag | What it is | Docs |
+|---|---|---|
+| **Copilot SDK Agent** | A GitHub Copilot SDK session in this app with typed live-data tools | this README |
+| **Standard Harness Agent** | Copilot Studio agent on the standard harness (topics, generative answers); 6 agents | [docs/agents.md](docs/agents.md) |
+| **Microsoft Copilot Harness Agent** | Copilot Studio agent on the GitHub Copilot harness (`CliCopilot`); 3 agents | [docs/studio-harness.md](docs/studio-harness.md) |
+| **Microsoft Foundry Agent** | Foundry Prompt agent on the managed Copilot harness; 3 agents, reached through `azd` | [docs/harness.md](docs/harness.md) |
+
+The tags come from `server/deployments.ts`, which reads the same tables the deploy scripts use, so a tag only appears when
+that deployment exists. Foundry chat runs `azd ai agent invoke` in `foundry-harness/` (azd 1.37 or later; set `AZD_PATH` to
+override) and replies arrive whole.
+
 **Documentation:** [docs/agents.md](docs/agents.md) shows each agent's prompt hierarchy (platform → shared parent prompt →
 original prompt → tools → deployment → user prompt) and both of its deployments, with the verbatim prompts. It is generated
 from the code by `npm run docs`, so rerun it after changing a prompt or redeploying.

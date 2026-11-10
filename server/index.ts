@@ -3,7 +3,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
-import { agents } from "./agents.js";
+import { agents, getAgent } from "./agents.js";
+import { RUNTIME_LABEL, deploymentsFor, type RuntimeKind } from "./deployments.js";
+import { FoundryRuntime } from "./foundry.js";
 import { registerMcpRoutes } from "./mcp.js";
 import { ConversationManager, type StreamEvent } from "./sessions.js";
 import { StudioRuntime } from "./studio.js";
@@ -14,6 +16,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const app = Fastify({ logger: { level: "info" } });
 const manager = new ConversationManager();
 const studio = new StudioRuntime();
+const foundry = new FoundryRuntime();
 const telemetry = new Telemetry(process.env.BROPILOT_DATA_DIR ?? join(root, "data"));
 manager.telemetry = telemetry;
 telemetry.copilotCheck = async () => {
@@ -34,6 +37,7 @@ app.get("/api/agents", async () =>
   agents.map(({ prompt, tools, ...a }) => ({
     ...a,
     studioSchemaName: studioSchemaName(a.name),
+    deployments: deploymentsFor({ prompt, tools, ...a }),
     tools: tools.map((t) => ({ name: t.name, description: t.description })),
   })),
 );
@@ -65,14 +69,14 @@ app.get("/api/status", async () => {
   }
 });
 
-app.post<{ Body: { conversationId: string; agentId: string; message: string; model?: string; runtime?: "sdk" | "studio" } }>("/api/chat", async (req, reply) => {
+app.post<{ Body: { conversationId: string; agentId: string; message: string; model?: string; runtime?: RuntimeKind } }>("/api/chat", async (req, reply) => {
   const { conversationId, agentId, message, model, runtime } = req.body ?? ({} as never);
   if (!conversationId || !agentId || !message) return reply.code(400).send({ error: "conversationId, agentId and message are required" });
 
   reply.hijack();
   const res = reply.raw;
   res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
-  const kind = runtime === "studio" ? "studio" : "sdk";
+  const kind: RuntimeKind = runtime === "studio" || runtime === "studio-gh" || runtime === "foundry" ? runtime : "sdk";
   const rec = telemetry.begin({ agentId, runtime: kind, model: kind === "sdk" ? model || undefined : undefined, conversationId });
   const emit = (e: StreamEvent) => {
     rec.observe(e);
@@ -83,8 +87,17 @@ app.post<{ Body: { conversationId: string; agentId: string; message: string; mod
   res.on("close", () => ac.abort());
   let thrown: string | undefined;
   try {
-    if (kind === "studio") await studio.chat(conversationId, agentId, message, emit, ac.signal);
-    else await manager.chat(conversationId, agentId, message, model || undefined, emit, ac.signal, rec);
+    if (kind === "sdk") {
+      await manager.chat(conversationId, agentId, message, model || undefined, emit, ac.signal, rec);
+    } else if (kind === "studio") {
+      await studio.chat(conversationId, agentId, message, emit, ac.signal);
+    } else {
+      const agent = getAgent(agentId);
+      const target = agent && deploymentsFor(agent).find((d) => d.runtime === kind);
+      if (!target?.ref) throw new Error(`${agent?.name ?? agentId} has no ${RUNTIME_LABEL[kind]} deployment.`);
+      if (kind === "studio-gh") await studio.chatBySchema(conversationId, `${agentId}:gh`, target.ref, message, emit, ac.signal);
+      else await foundry.chat(conversationId, target.ref, message, emit, ac.signal);
+    }
   } catch (e) {
     thrown = (e as Error).message;
     emit({ type: "error", message: thrown });
@@ -96,6 +109,7 @@ app.post<{ Body: { conversationId: string; agentId: string; message: string; mod
 
 app.post<{ Body: { conversationId: string } }>("/api/reset", async (req) => {
   studio.reset(req.body.conversationId);
+  foundry.reset(req.body.conversationId);
   await manager.reset(req.body.conversationId);
   return { ok: true };
 });

@@ -78,9 +78,9 @@ export function harnessInstructionsFor(h: HarnessAgent): string {
  * with `pac copilot init --authoring-mode cli-copilot`. Display names are at most 30 characters.
  */
 export const studioGhAgents = [
-  { sourceId: "zero-day-triage", dir: "zero-day-triage", displayName: "Bropilot GH Zero-Day" },
-  { sourceId: "field-weather-advisor", dir: "field-weather-advisor", displayName: "Bropilot GH Field Weather" },
-  { sourceId: "seismicity-monitor", dir: "seismicity-monitor", displayName: "Bropilot GH Seismicity" },
+  { sourceId: "zero-day-triage", dir: "zero-day-triage", displayName: "Bropilot GH Zero-Day", schema: "new_BropilotGHZeroDay" },
+  { sourceId: "field-weather-advisor", dir: "field-weather-advisor", displayName: "Bropilot GH Field Weather", schema: "new_BropilotGHFieldWeather" },
+  { sourceId: "seismicity-monitor", dir: "seismicity-monitor", displayName: "Bropilot GH Seismicity", schema: "new_BropilotGHSeismicity" },
 ] as const;
 
 const verifyEndpoints: Record<string, string[]> = {

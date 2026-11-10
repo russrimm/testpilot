@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Metrics } from "../../server/telemetry";
+import { RUNTIME_LABEL } from "./api";
 
 type Win = "15m" | "1h" | "24h" | "7d";
 const WINDOWS: { id: Win; label: string }[] = [
@@ -275,8 +276,14 @@ export function Monitor() {
           <table>
             <thead><tr><th>Runtime</th><th>Turns</th><th>Failed</th><th>p95</th><th>Cost</th></tr></thead>
             <tbody>
-              <tr><td><strong>Copilot SDK</strong></td><td>{sdk.turns}</td><td>{sdk.errors}</td><td>{sdk.turns ? ms(sdk.p95Ms) : "n/a"}</td><td>{sdk.credits.toFixed(2)} credits · {usd(sdk.credits * 0.01)}<div className="muted">measured, server-reported</div></td></tr>
-              <tr><td><strong>Copilot Studio</strong></td><td>{studio.turns}</td><td>{studio.errors}</td><td>{studio.turns ? ms(studio.p95Ms) : "n/a"}</td><td>{studio.studioEstimatedCredits ? `≥ ${studio.studioEstimatedCredits} Copilot Credits` : "n/a"}<div className="muted">estimate from the published rate (2 per answer), not measured</div></td></tr>
+              <tr><td><strong>{RUNTIME_LABEL.sdk}</strong></td><td>{sdk.turns}</td><td>{sdk.errors}</td><td>{sdk.turns ? ms(sdk.p95Ms) : "n/a"}</td><td>{sdk.credits.toFixed(2)} credits · {usd(sdk.credits * 0.01)}<div className="muted">measured, server-reported</div></td></tr>
+              <tr><td><strong>{RUNTIME_LABEL.studio}</strong></td><td>{studio.turns}</td><td>{studio.errors}</td><td>{studio.turns ? ms(studio.p95Ms) : "n/a"}</td><td>{studio.studioEstimatedCredits ? `≥ ${studio.studioEstimatedCredits} Copilot Credits` : "n/a"}<div className="muted">estimate from the published rate (2 per answer), not measured</div></td></tr>
+              {(["studio-gh", "foundry"] as const).map((k) => {
+                const r = m.runtimes.find((x) => x.runtime === k)!;
+                return (
+                  <tr key={k}><td><strong>{RUNTIME_LABEL[k]}</strong></td><td>{r.turns}</td><td>{r.errors}</td><td>{r.turns ? ms(r.p95Ms) : "n/a"}</td><td>n/a<div className="muted">{k === "foundry" ? "Azure model tokens, not measured here" : "usage-based Copilot Credits, not measured here"}</div></td></tr>
+                );
+              })}
             </tbody>
           </table>
           {m.models.length > 0 && (
@@ -319,7 +326,7 @@ export function Monitor() {
                   <tr key={r.id}>
                     <td>{ago(r.ts, now)}</td>
                     <td>{m.agents.find((a) => a.agentId === r.agentId)?.name ?? r.agentId}</td>
-                    <td>{r.runtime === "sdk" ? "SDK" : "Studio"}{r.model && <div className="muted">{r.model}</div>}</td>
+                    <td>{r.runtime === "sdk" ? "SDK" : RUNTIME_LABEL[r.runtime as keyof typeof RUNTIME_LABEL].replace(" Agent", "")}{r.model && <div className="muted">{r.model}</div>}</td>
                     <td><Status tone={r.status === "ok" ? "good" : r.status === "error" ? "bad" : "idle"} label={r.status} /></td>
                     <td>{ms(r.durationMs)}</td>
                     <td>{r.firstTokenMs === null ? "n/a" : ms(r.firstTokenMs)}</td>
@@ -333,7 +340,7 @@ export function Monitor() {
           </>
         )}
       </section>
-      <p className="muted foot">Monitoring covers turns that go through this app (both runtimes) and the data sources. Activity in Copilot Studio's own test panel or other channels is not visible here. Prompts and answers are not stored.</p>
+      <p className="muted foot">Monitoring covers turns that go through this app (all four runtimes) and the data sources. Activity in Copilot Studio's own test panel or other channels is not visible here. Prompts and answers are not stored.</p>
     </div>
   );
 }

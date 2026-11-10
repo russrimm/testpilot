@@ -14,9 +14,13 @@ const cases = [
   { agentId: "mission-control", message: "Brief me on Midland, TX for the next 24 hours: weather hazards and seismic activity in the Permian Basin over the last 7 days.", expectTool: "consult_agent" },
 ];
 
-const agents = (await (await fetch(`${base}/api/agents`)).json()) as { id: string }[];
+const agents = (await (await fetch(`${base}/api/agents`)).json()) as { id: string; deployments: { runtime: string; label: string }[] }[];
 console.log(`agents: ${agents.length}`);
 if (agents.length !== cases.length) throw new Error(`expected ${cases.length} agents, got ${agents.length}`);
+const LABELS: Record<string, string> = { sdk: "Copilot SDK Agent", studio: "Standard Harness Agent", "studio-gh": "Microsoft Copilot Harness Agent", foundry: "Microsoft Foundry Agent" };
+const badTags = agents.filter((a) => !a.deployments.length || a.deployments.some((d) => LABELS[d.runtime] !== d.label) || !a.deployments.some((d) => d.runtime === "sdk"));
+if (badTags.length) throw new Error(`agents with missing or wrong deployment tags: ${badTags.map((a) => a.id).join(", ")}`);
+console.log(`PASS deployment tags: ${agents.map((a) => `${a.id}=[${a.deployments.map((d) => d.runtime).join(",")}]`).join(" ")}`);
 
 let failed = false;
 const metricsBefore = ((await (await fetch(`${base}/api/metrics?window=24h`)).json()) as any).totals;

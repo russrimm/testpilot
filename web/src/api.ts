@@ -1,6 +1,20 @@
 export type Vertical = "cross-industry" | "oil-gas" | "energy";
 
-export type Runtime = "sdk" | "studio";
+export type Runtime = "sdk" | "studio" | "studio-gh" | "foundry";
+
+/** The tag shown for each way an agent can be deployed. Keep in sync with server/deployments.ts. */
+export const RUNTIME_LABEL: Record<Runtime, string> = {
+  sdk: "Copilot SDK Agent",
+  studio: "Standard Harness Agent",
+  "studio-gh": "Microsoft Copilot Harness Agent",
+  foundry: "Microsoft Foundry Agent",
+};
+
+export interface Deployment {
+  runtime: Runtime;
+  label: string;
+  ref: string | null;
+}
 
 export interface StudioStatus {
   configured: boolean;
@@ -20,6 +34,8 @@ export interface AgentInfo {
   studioSchemaName: string;
   /** False when the agent has no Copilot Studio deployment (the Mission Control orchestrator). */
   studio?: boolean;
+  /** Every deployment that exists for this agent. */
+  deployments: Deployment[];
   samplePrompts: string[];
   tools: { name: string; description?: string }[];
 }
