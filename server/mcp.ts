@@ -51,7 +51,10 @@ const jsonRpcError = (message: string) => ({ jsonrpc: "2.0", error: { code: -320
 export function registerMcpRoutes(app: FastifyInstance) {
   app.post("/mcp", async (req, reply) => {
     const auth = authorizeMcp(req.headers);
-    if (!auth.ok) return reply.code(auth.status).send(jsonRpcError(auth.message));
+    if (!auth.ok) {
+      req.log.warn({ headersSeen: headerNames(req.headers) }, "mcp auth rejected");
+      return reply.code(auth.status).send(jsonRpcError(auth.message));
+    }
     reply.hijack();
     const server = createMcpServer("http");
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
@@ -75,6 +78,13 @@ export function registerMcpRoutes(app: FastifyInstance) {
   }
 }
 
+const KEY_HEADERS = ["authorization", "x-api-key", "api-key", "ocp-apim-subscription-key"];
+
+/** Header names (never values) present on a request, for diagnosing rejected credentials. */
+export function headerNames(headers: Record<string, unknown>): string[] {
+  return Object.keys(headers).filter((h) => !/^(host|connection|accept|content-|user-agent|x-forwarded|x-ms-tunnel|x-request|traceparent|tracestate)/i.test(h));
+}
+
 /**
  * Authorizes an HTTP request to /mcp. With MCP_API_KEY set, a matching Bearer token is required (use this whenever the
  * endpoint is reachable from other machines). Without it, only loopback Host/Origin values are accepted, which also
@@ -82,12 +92,16 @@ export function registerMcpRoutes(app: FastifyInstance) {
  */
 export function authorizeMcp(headers: Record<string, string | string[] | undefined>): { ok: true } | { ok: false; status: number; message: string } {
   const key = process.env.MCP_API_KEY;
-  const auth = String(headers.authorization ?? "");
   if (key) {
-    const given = Buffer.from(auth.replace(/^Bearer\s+/i, ""));
+    // Copilot Studio connections send an API key under varying header names, with or without the Bearer prefix.
     const want = Buffer.from(key);
-    if (given.length === want.length && timingSafeEqual(given, want)) return { ok: true };
-    return { ok: false, status: 401, message: "Missing or invalid bearer token." };
+    for (const name of KEY_HEADERS) {
+      const raw = headers[name];
+      if (!raw) continue;
+      const given = Buffer.from(String(Array.isArray(raw) ? raw[0] : raw).replace(/^Bearer\s+/i, "").trim());
+      if (given.length === want.length && timingSafeEqual(given, want)) return { ok: true };
+    }
+    return { ok: false, status: 401, message: "Missing or invalid API key." };
   }
   const host = String(headers.host ?? "");
   const origin = headers.origin ? String(headers.origin) : undefined;

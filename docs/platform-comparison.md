@@ -41,6 +41,33 @@ What the pattern says (9 questions per platform; a small sample, and the checks 
   the slowest (32 to 48 s median).
 - **Speed:** SDK 6 to 7 s, Standard 3.5 to 7 s, Foundry 9 to 16 s, Copilot harness 32 to 48 s.
 
+### Giving the Studio agents real tools (MCP)
+
+The two Studio platforms lost on Seismicity because they had no way to call the USGS API. Attaching this app's MCP server
+(`docs/mcp.md`) to the Seismicity agent on **both** Studio platforms, behind a temporary public dev tunnel with an API key,
+and telling the agents to prefer the tools, changed the result (3 runs, same question, same day):
+
+| Seismicity agent | Before (web search or knowledge) | With the MCP tools attached |
+|---|---|---|
+| Standard Harness | 0 of 3 correct, median 4.1 s | **3 of 3 correct**, median 8.6 s |
+| Microsoft Copilot Harness | 3 of 3 declined, median 48.2 s | **3 of 3 correct**, median 12.3 s |
+
+Zero-Day and Weather were not changed (the tool is attached only to Seismicity), so they remain the control group.
+
+Things that went wrong on the way, so you do not repeat them:
+
+- **Connection credentials.** A tool added through the Studio UI defaults to the end user's credentials (`authMode: Invoker`
+  on the GitHub harness, `mode: Invoker` on Standard). An API caller then gets a card, "Connect your account", instead of an
+  answer. Switch the tool to maker credentials (`Maker`), which `npm run studio:gh -- --maker` and
+  `npx tsx --env-file=.env scripts/studio-mcp.ts --only seismicity-monitor` do for you. The app now shows this case as a
+  message instead of a blank answer.
+- **Instructions must name the tools.** The GitHub harness agent ignored the attached tools and kept web searching until the
+  instructions said to call them first. Use `--mcp` (GitHub harness) or `studio-mcp.ts` (Standard).
+- **The tool is attached in the UI.** Neither `pac` nor the Studio plugin can add an MCP tool; after it is added, both scripts
+  can edit it (the GitHub harness workspace and a cloned Standard agent contain it as a component).
+- **The tunnel is the single point of failure.** If the dev tunnel or the MCP server stops, the Studio agents lose their tools.
+  For anything beyond a demo, host the MCP server on Azure Container Apps (see `docs/mcp.md`).
+
 ## Cost: what is measured, calculated, estimated or unknown
 
 Every cost figure in the app carries one of four labels.
@@ -59,7 +86,9 @@ Cautions that the numbers cannot show:
 - **Foundry is cheap per turn but depends on caching.** A first call pays full input price; the numbers above include a
   warm prompt cache (about 60 to 95 percent of input tokens were cached). The harness sandbox (shell, web fetch) may carry its own
   charges that the response does not report.
-- **The Standard figure is a floor.** It counts one generative answer; any added tool or knowledge action would cost more.
+- **The Standard figure is a floor.** It counts one generative answer (2 credits). Copilot Studio bills each agent action,
+  including an MCP tool call, at 5 credits more (published rate card, retrieved 2026-11-10), so a Standard turn that calls one
+  tool is about 7 credits, roughly $0.07, and the activity stream does not report tool calls to count them.
 - **Copilot harness cost is the biggest unknown** and the one to check first in the admin center before scaling.
 - **Latency is cost too.** Waiting 30 to 50 s per answer is a user-experience cost the dollar figure hides.
 

@@ -2,9 +2,12 @@
 //   npx tsx scripts/studio-harness.ts            -> create missing agents (pac copilot init), write instructions and knowledge
 //   npx tsx scripts/studio-harness.ts --push     -> also push the workspaces to the environment, then pull
 //   npx tsx scripts/studio-harness.ts --publish  -> also publish each agent
+//   --only seismicity-monitor                    -> limit every step to the named source agents (comma separated)
+//   --mcp                                        -> write the instructions for agents that have the Bropilot MCP tool attached
+//   --maker                                      -> switch the agents' MCP tools to maker credentials (authMode: Maker)
 // Workspaces live in copilot-studio-harness/<agent>/ (the .mcs/ folder is git-ignored by pac and must never be printed).
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgent } from "../server/agents.js";
 import { studioGhAgents, studioGhInstructionsFor } from "../server/harness.js";
@@ -14,6 +17,8 @@ const ENVIRONMENT = process.env.STUDIO_ENVIRONMENT_ID;
 const PREFIX = "new";
 const MAX_INSTRUCTIONS = 8000;
 const args = process.argv.slice(2);
+const only = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",") : null;
+const selected = studioGhAgents.filter((a) => !only || only.includes(a.sourceId));
 if (!ENVIRONMENT) throw new Error("Set STUDIO_ENVIRONMENT_ID (run with tsx --env-file=.env).");
 
 const pac = (...a: string[]) => execFileSync("pac", a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -23,14 +28,14 @@ const q = (s: string) => JSON.stringify(s);
 const siteOk = (url: string) => new URL(url).pathname.split("/").filter(Boolean).length <= 2;
 
 mkdirSync(ROOT, { recursive: true });
-for (const a of studioGhAgents) {
+for (const a of selected) {
   const source = getAgent(a.sourceId)!;
   const dir = join(ROOT, a.dir);
   if (!existsSync(join(dir, "settings.mcs.yml"))) {
     console.log(`init ${a.displayName}`);
     pac("copilot", "init", "--name", a.displayName, "--environment", ENVIRONMENT, "--project-dir", dir, "--publisher-prefix", PREFIX, "--authoring-mode", "cli-copilot", "--instructions", `You are the ${source.name} agent.`);
   }
-  const text = studioGhInstructionsFor(a.sourceId);
+  const text = studioGhInstructionsFor(a.sourceId, args.includes("--mcp"));
   if (text.length > MAX_INSTRUCTIONS) throw new Error(`${a.dir}: instructions are ${text.length} chars (limit ${MAX_INSTRUCTIONS})`);
   if (/[{}]/.test(text)) throw new Error(`${a.dir}: instructions contain braces, which Copilot Studio parses as Power Fx`);
 
@@ -73,11 +78,19 @@ for (const a of studioGhAgents) {
       ].join("\n"),
     );
   });
+  if (args.includes("--maker")) {
+    const toolsDir = join(dir, "capabilities", "tools");
+    for (const f of existsSync(toolsDir) ? readdirSync(toolsDir).filter((n) => n.endsWith(".mcs.yml")) : []) {
+      const p = join(toolsDir, f);
+      const src = readFileSync(p, "utf8");
+      if (/^kind:\s*McpTool/m.test(src)) writeFileSync(p, src.replace(/^authMode:.*$/m, "authMode: Maker"));
+    }
+  }
   console.log(`prepared ${a.dir}: ${text.length} chars of instructions, ${sites.length} knowledge sites`);
 }
 
 if (args.includes("--push") || args.includes("--publish")) {
-  for (const a of studioGhAgents) {
+  for (const a of selected) {
     const dir = join(ROOT, a.dir);
     console.log(`\npush ${a.displayName}`);
     console.log(pac("copilot", "pull", "--project-dir", dir).trim().split("\n").slice(-2).join("\n"));

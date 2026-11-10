@@ -15,8 +15,18 @@ export const STUDIO_RUNTIME_FOOTER =
 export const studioRuntimeLayer = (agent: Pick<AgentDefinition, "studioSources">) =>
   [...STUDIO_RUNTIME_RULES, ...agent.studioSources.map((s) => `  - ${s}`), STUDIO_RUNTIME_FOOTER].join("\n");
 
+/** Runtime layer when the Bropilot MCP server is attached as a tool: prefer the typed tools, search only as a fallback. */
+export const studioMcpRuntimeLayer = (agent: Pick<AgentDefinition, "studioSources">) =>
+  [
+    "COPILOT STUDIO RUNTIME WITH THE BROPILOT DATA TOOLS",
+    "- The Bropilot data tools (an attached MCP server) provide the typed tools named above, such as get_recent_earthquakes, get_active_alerts, get_cisa_kev, get_epss and lookup_cve. Call them FIRST for every question they can answer, and answer from their results. Do not use web search for a figure a tool can return.",
+    "- Use web search only as a fallback when no tool covers the question or a tool fails, and say so. Authoritative sources for that fallback:",
+    ...agent.studioSources.map((s) => `  - ${s}`),
+    STUDIO_RUNTIME_FOOTER,
+  ].join("\n");
+
 /** Complete instructions deployed to Copilot Studio: agent prompt, shared parent prompt, then the Studio runtime layer. */
-export const studioInstructionsFor = (agent: Pick<AgentDefinition, "prompt" | "studioSources">) =>
-  [systemMessageFor(agent), "", studioRuntimeLayer(agent)].join("\n");
+export const studioInstructionsFor = (agent: Pick<AgentDefinition, "prompt" | "studioSources">, withMcp = false) =>
+  [systemMessageFor(agent), "", withMcp ? studioMcpRuntimeLayer(agent) : studioRuntimeLayer(agent)].join("\n");
 
 export { LIVE_DATA_RULES };

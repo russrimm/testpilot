@@ -96,17 +96,30 @@ const verifyEndpoints: Record<string, string[]> = {
   ],
 };
 
-/** Instructions for the Copilot Studio GitHub Copilot harness version (no braces: Copilot Studio parses them as Power Fx). */
-export function studioGhInstructionsFor(sourceId: string): string {
+/**
+ * Instructions for the Copilot Studio GitHub Copilot harness version (no braces: Copilot Studio parses them as Power Fx).
+ * With `withMcp`, the Bropilot MCP server is attached to the agent, so it must prefer those typed tools.
+ */
+export function studioGhInstructionsFor(sourceId: string, withMcp = false): string {
   const source = getAgent(sourceId);
   if (!source) throw new Error(`Unknown source agent ${sourceId}`);
-  const layer = [
-    "COPILOT STUDIO GITHUB COPILOT HARNESS RUNTIME",
-    "- You do not have the typed API tools mentioned above, and your sandbox cannot call public APIs directly. Wherever the guidance names a tool, search your knowledge sources instead.",
-    "- Never present a figure you did not find in a knowledge source. If you cannot find current data, say so plainly and do not estimate.",
-    "- Counts and rankings from search results can be incomplete. When you report one, say so, and give the exact source URL the reader can open to verify it. Authoritative API URLs to offer for verification:",
-    ...verifyEndpoints[sourceId].map((u) => `  - ${u}`),
-  ].join("\n");
+  const layer = (withMcp
+    ? [
+        "COPILOT STUDIO GITHUB COPILOT HARNESS RUNTIME WITH THE BROPILOT DATA TOOLS",
+        "- The Bropilot data tools (an attached MCP server) provide the typed tools named above, such as get_recent_earthquakes, get_active_alerts, get_cisa_kev, get_epss and lookup_cve. Call them FIRST for every question they can answer, and answer from their results. Do not use web search or knowledge sources for a figure a tool can return.",
+        "- Use knowledge sources only as a fallback when no tool covers the question or a tool fails, and say which source you used.",
+        "- Never present a figure you did not get from a tool or a source. If you cannot find current data, say so plainly and do not estimate.",
+        "- Counts and rankings from search results can be incomplete. When you report one that did not come from a tool, say so, and give the exact source URL the reader can open to verify it. Authoritative API URLs to offer for verification:",
+      ]
+    : [
+        "COPILOT STUDIO GITHUB COPILOT HARNESS RUNTIME",
+        "- You do not have the typed API tools mentioned above, and your sandbox cannot call public APIs directly. Wherever the guidance names a tool, search your knowledge sources instead.",
+        "- Never present a figure you did not find in a knowledge source. If you cannot find current data, say so plainly and do not estimate.",
+        "- Counts and rankings from search results can be incomplete. When you report one, say so, and give the exact source URL the reader can open to verify it. Authoritative API URLs to offer for verification:",
+      ]
+  )
+    .concat(verifyEndpoints[sourceId].map((u) => `  - ${u}`))
+    .join("\n");
   return `${source.prompt} ${LIVE_DATA_RULES}\n\n${layer}`;
 }
 

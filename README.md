@@ -119,7 +119,9 @@ Studio's built-in web search, pointed at the same authoritative sources (`studio
 instructed to report only what they find, with URLs and timestamps. This is less precise than the typed tools: a test
 question to the Studio seismicity agent returned 38 events where USGS's count was 158, so verify its figures.
 To give Studio agents the exact same tools, host the MCP server on a public HTTPS endpoint and add it as a tool in Studio
-(steps in [docs/mcp.md](docs/mcp.md)).
+(steps in [docs/mcp.md](docs/mcp.md)). Tested on the Seismicity agent on both Studio platforms: 0 of 3 correct became
+3 of 3 ([results](docs/platform-comparison.md#giving-the-studio-agents-real-tools-mcp)). `npm run studio:mcp -- --only <id>`
+switches a Standard agent's MCP tool to maker credentials and writes tool-first instructions.
 
 Notes:
 - Copilot Studio parses `{...}` in instructions as Power Fx; the generator fails fast if any appear. Instructions are

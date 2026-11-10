@@ -36,6 +36,14 @@ interface StudioConversation {
   busy: boolean;
 }
 
+const CONNECTION_NOTE =
+  "This agent's tool connection is waiting for an end user to sign in (Studio asked to \"Connect your account\"), and this app calls the agent without an interactive sign-in. In Copilot Studio, open the tool's settings and switch it to maker-provided credentials, then republish.";
+
+/** True when the activity is a Studio card asking the end user to connect a tool's account. */
+function needsConnection(a: Activity): boolean {
+  return (a.attachments ?? []).some((x) => /connect your account|sign in/i.test(JSON.stringify(x.content ?? "")));
+}
+
 export class StudioRuntime {
   private pca?: PublicClientApplication;
   private conversations = new Map<string, StudioConversation>();
@@ -138,8 +146,12 @@ export class StudioRuntime {
       for await (const a of client.sendActivityStreaming(activity, convo.conversationId)) {
         if (signal.aborted) break;
         convo.conversationId ??= a.conversation?.id;
+        if (process.env.STUDIO_DEBUG) console.log(`[studio:${schemaName}] activity type=${a.type} text=${a.text ? a.text.length + " chars" : "none"} cards=${(a.attachments ?? []).map((x) => x.contentType).join(",") || "none"}`);
         if (a.type === "message" && a.text) {
           emit({ type: "delta", text: (first ? "" : "\n\n") + a.text });
+          first = false;
+        } else if (a.type === "message" && needsConnection(a)) {
+          emit({ type: "delta", text: (first ? "" : "\n\n") + CONNECTION_NOTE });
           first = false;
         }
       }

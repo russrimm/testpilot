@@ -59,7 +59,9 @@ empty result.
 
 - **Without `MCP_API_KEY`** the endpoint accepts only loopback `Host` and `Origin` values (HTTP 403 otherwise). That also
   blocks DNS-rebinding attacks from web pages.
-- **With `MCP_API_KEY`** every request needs `Authorization: Bearer <key>` (constant-time comparison, HTTP 401 otherwise).
+- **With `MCP_API_KEY`** every request needs `Authorization: Bearer <key>` The key is also accepted in an `x-api-key`, `api-key` or `ocp-apim-subscription-key` header (what Copilot Studio API-key connections
+  send), and the `Bearer` prefix is optional. The comparison is constant-time and HTTP 401 is returned otherwise. A rejected request
+  logs only the header names it carried, never their values.
   Always set it before the endpoint is reachable from another machine.
 - `npm run mcp:http` **refuses to start** on any non-loopback `HOST` without a key.
 - Generate a key with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` and keep it out of git
@@ -89,10 +91,12 @@ It checks the tool list against the agents, a live call against the tool called 
 count, auth (401/403, key accepted, refusing to bind 0.0.0.0 without a key), stdio, a real Copilot SDK agent that only
 has MCP tools, and the monitoring counters.
 
-## Connecting Copilot Studio (not done by this repo)
+## Connecting Copilot Studio (tested; hosting is not automated)
 
 Copilot Studio can only call a **public HTTPS** MCP endpoint, so the server has to be hosted first. This repo does not
-deploy anything for you, because that creates a billable, internet-facing resource. The steps:
+deploy anything for you, because that creates a billable, internet-facing resource. The Seismicity agent on both Studio
+platforms was connected this way and went from wrong or declined answers to 3 of 3 correct (see
+[platform-comparison.md](platform-comparison.md#giving-the-studio-agents-real-tools-mcp)). The steps:
 
 1. **Host it.** Either of these:
    - *Azure Container Apps* (scale to zero keeps an idle server at about $0 on the consumption plan; check current
@@ -107,9 +111,12 @@ deploy anything for you, because that creates a billable, internet-facing resour
      Stop it afterward; the tunnel is public while it runs.
 2. **Add it to a Studio agent.** Agent, then **Tools**, **Add a tool**, **New tool**, **Model Context Protocol**. Enter
    `https://<host>/mcp`, choose **API key** authentication, header name `Authorization`, value `Bearer <key>`. (Menu names
-   change between Studio releases.)
-3. **Tell the agent to use the tools.** In its instructions, name the tools (for example "use `prioritize_patches` for patch
-   questions") so it prefers them over web search.
+   change between Studio releases.) Then switch the tool to **maker credentials**: with the default (end-user credentials) an
+   API caller only gets a "Connect your account" card. `scripts/studio-mcp.ts` (Standard) and
+   `scripts/studio-harness.ts --maker` (GitHub harness) apply this change from the command line.
+3. **Tell the agent to use the tools.** In its instructions, name the tools and say to call them first, otherwise the
+   GitHub harness agent keeps web searching. `scripts/studio-mcp.ts` and `scripts/studio-harness.ts --mcp` write
+   tool-first instructions.
 
 Cost note: Studio bills each tool call an agent makes as an agent action. See [cost.md](cost.md) for the published rates
 and the gotchas; hosting adds the Container Apps charge (or nothing for a tunnel).

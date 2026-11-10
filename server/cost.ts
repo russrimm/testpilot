@@ -37,6 +37,8 @@ export const PRICES = {
   studioCreditUsd: 0.01,
   /** Copilot Studio rate card: one generative answer. */
   studioGenerativeAnswerCredits: 2,
+  /** Copilot Studio rate card: one agent action (a tool call such as an MCP tool). */
+  studioAgentActionCredits: 5,
   /** Azure OpenAI gpt-5.4-mini, Global Standard, eastus, per 1M tokens (Azure Retail Prices API, retrieved 2026-11-10). */
   foundry: { inputPerM: 0.75, cachedInputPerM: 0.07, outputPerM: 4.5, model: "gpt-5.4-mini" },
 };
@@ -79,7 +81,7 @@ export function costFor(runtime: RuntimeKind, u: UsageSnapshot, opts: { orchestr
       usd: round(credits * PRICES.studioCreditUsd),
       basis: "estimated",
       units: `${credits} Copilot Credits (rate card)`,
-      detail: `The Studio activity stream carries no usage, so this applies the published rate of ${credits} credits per generative answer at $${PRICES.studioCreditUsd} per credit (pay-as-you-go). The real charge appears only in the Power Platform admin center.`,
+      detail: `The Studio activity stream carries no usage, so this applies the published rate of ${credits} credits per generative answer at $${PRICES.studioCreditUsd} per credit (pay-as-you-go). It is a floor: each tool call (agent action, for example an MCP tool) adds ${PRICES.studioAgentActionCredits} credits and the stream does not report tool calls. The real charge appears only in the Power Platform admin center.`,
     };
   }
   return {
