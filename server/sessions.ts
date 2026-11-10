@@ -26,7 +26,7 @@ interface Conversation {
 const permissionHandler: PermissionHandler = (request) =>
   request.kind === "custom-tool" ? { kind: "approve-once" } : { kind: "reject" };
 
-const sandboxDir = join(tmpdir(), "bropilot-sandbox");
+const sandboxDir = join(tmpdir(), "testpilot-sandbox");
 mkdirSync(sandboxDir, { recursive: true });
 
 export class ConversationManager {

@@ -125,7 +125,7 @@ export function Monitor() {
       setM(await res.json());
       setErr("");
     } catch (e) {
-      setErr(`Cannot reach the Bropilot server (${(e as Error).message}). Make sure \`npm start\` is running.`);
+      setErr(`Cannot reach the TestPilot server (${(e as Error).message}). Make sure \`npm start\` is running.`);
     }
   }, [win]);
 

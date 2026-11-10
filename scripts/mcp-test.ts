@@ -24,7 +24,7 @@ const check = (name: string, ok: boolean, detail: string) => {
 };
 const textOf = (r: any) => (r.content as { type: string; text: string }[]).map((c) => c.text).join("");
 const connectHttp = async (url: string, headers?: Record<string, string>) => {
-  const c = new Client({ name: "bropilot-mcp-test", version: "1.0.0" });
+  const c = new Client({ name: "testpilot-mcp-test", version: "1.0.0" });
   await c.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }));
   return c;
 };
@@ -96,7 +96,7 @@ const refusedCode = await new Promise<number | null>((resolve) => {
 check("Auth: the MCP-only server refuses to listen on 0.0.0.0 without a key", refusedCode === 1, `exit code ${refusedCode}`);
 
 // ---------- 3. stdio ----------
-const stdio = new Client({ name: "bropilot-mcp-test", version: "1.0.0" });
+const stdio = new Client({ name: "testpilot-mcp-test", version: "1.0.0" });
 await stdio.connect(new StdioClientTransport({ command: process.execPath, args: [join(ROOT, "node_modules", "tsx", "dist", "cli.mjs"), join(ROOT, "server", "mcp-stdio.ts")], stderr: "ignore" }));
 const stdioTools = await stdio.listTools();
 const stdioKev = JSON.parse(textOf(await stdio.callTool({ name: "get_cisa_kev", arguments: { days: 14, limit: 1 } })));
@@ -113,7 +113,7 @@ const client = new CopilotClient();
 await client.start();
 const session = await client.createSession({
   streaming: false,
-  mcpServers: { bropilot: { type: "http", url: `${BASE}/mcp`, tools: ["*"] } },
+  mcpServers: { testpilot: { type: "http", url: `${BASE}/mcp`, tools: ["*"] } },
   systemMessage: { mode: "append", content: "You are a vulnerability analyst. Answer only from the MCP tools you have; call them before answering and cite the catalog version." },
   workingDirectory: tmpdir(),
   onPermissionRequest,
@@ -134,7 +134,7 @@ await client.stop().catch(() => {});
 const m = (await (await fetch(`${BASE}/api/metrics?window=15m`)).json()) as any;
 check("Monitoring: MCP calls recorded with per-tool stats", m.mcp.calls - mcpBefore >= 4 && m.mcp.tools.some((t: any) => t.tool === "get_cisa_kev"), `${m.mcp.calls - mcpBefore} new calls (${m.mcp.http} http, ${m.mcp.stdio} stdio), ${m.mcp.errors} flagged errors`);
 const prom = await (await fetch(`${BASE}/metrics`)).text();
-check("Monitoring: Prometheus exposes bropilot_mcp_calls_total", /bropilot_mcp_calls_total\{tool="get_cisa_kev"/.test(prom), "counter present");
+check("Monitoring: Prometheus exposes testpilot_mcp_calls_total", /testpilot_mcp_calls_total\{tool="get_cisa_kev"/.test(prom), "counter present");
 
 console.log(`\n${checks.filter((c) => c.ok).length}/${checks.length} passed`);
 process.exit(checks.every((c) => c.ok) ? 0 : 1);

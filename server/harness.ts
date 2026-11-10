@@ -1,7 +1,7 @@
 import { LIVE_DATA_RULES, getAgent } from "./agents.js";
 
 /**
- * Microsoft Foundry "Managed Harness" (Copilot harness) versions of three Bropilot specialists. These run on the
+ * Microsoft Foundry "Managed Harness" (Copilot harness) versions of six TestPilot specialists. These run on the
  * Foundry-managed Copilot harness, so they call live public APIs themselves with the harness's built-in web tool
  * (and shell, where noted) instead of this app's typed tools. Their prompts are the specialists' own L2 prompts, the
  * shared L1 parent prompt, and the harness layer below, which names the exact endpoints to use.
@@ -110,8 +110,9 @@ export function harnessInstructionsFor(h: HarnessAgent): string {
 }
 
 /**
- * Modern Copilot Studio agents (GitHub Copilot harness, authoring model CliCopilot). Same three specialists, deployed
- * with `pac copilot init --authoring-mode cli-copilot`. Display names are at most 30 characters.
+ * Modern Copilot Studio agents (GitHub Copilot harness, authoring model CliCopilot). The six specialists, deployed
+ * with `pac copilot init --authoring-mode cli-copilot`. Display names are at most 30 characters. They were created under the
+ * app's former name, Bropilot; schema names cannot be renamed in place, so the names and schemas below are unchanged.
  */
 export const studioGhAgents = [
   { sourceId: "zero-day-triage", dir: "zero-day-triage", displayName: "Bropilot GH Zero-Day", schema: "new_BropilotGHZeroDay" },

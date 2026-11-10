@@ -1,6 +1,6 @@
 # MCP server: the live-data tools for any agent
 
-Bropilot's 16 live-data tools are available as a [Model Context Protocol](https://modelcontextprotocol.io) server. Any MCP
+TestPilot's 16 live-data tools are available as a [Model Context Protocol](https://modelcontextprotocol.io) server. Any MCP
 client can call them: VS Code, a Copilot SDK agent, Copilot Studio, or your own code. The MCP tool list is generated from
 the same definitions the built-in agents use (`dataTools` in `server/agents.ts`), so it cannot drift from what the agents
 call.
@@ -23,20 +23,20 @@ restarts.
 ### VS Code (stdio)
 
 ```json
-{ "servers": { "bropilot": { "command": "npx", "args": ["tsx", "server/mcp-stdio.ts"] } } }
+{ "servers": { "testpilot": { "command": "npx", "args": ["tsx", "server/mcp-stdio.ts"] } } }
 ```
 
 ### A Copilot SDK agent
 
 ```ts
 const session = await client.createSession({
-  mcpServers: { bropilot: { type: "http", url: "http://127.0.0.1:3001/mcp", tools: ["*"] } },
+  mcpServers: { testpilot: { type: "http", url: "http://127.0.0.1:3001/mcp", tools: ["*"] } },
   onPermissionRequest,
 });
 ```
 
 `npm run mcp:test` does exactly this with a real session: it asks for the newest CISA KEV additions, the agent calls
-`bropilot-get_cisa_kev` over MCP, and the answer contains the live newest entry.
+`testpilot-get_cisa_kev` over MCP, and the answer contains the live newest entry.
 
 ## Tools
 
@@ -72,7 +72,7 @@ empty result.
 ## Monitoring
 
 Every tool call over HTTP is recorded in the in-app server: the **Monitoring** tab has an **MCP server** panel (calls per
-tool, errors, p95), and `/metrics` exports `bropilot_mcp_calls_total{tool,transport,status}`. The stdio and MCP-only
+tool, errors, p95), and `/metrics` exports `testpilot_mcp_calls_total{tool,transport,status}`. The stdio and MCP-only
 servers are separate processes and do not write to the dashboard.
 
 ![MCP panel on the Monitoring tab](monitoring/dashboard-mcp.png)
@@ -102,9 +102,9 @@ six GitHub harness) were connected this way and answered 36 of 36 benchmark ques
    - *Azure Container Apps* (scale to zero keeps an idle server at about $0 on the consumption plan; check current
      [pricing](https://azure.microsoft.com/pricing/details/container-apps/)):
      ```bash
-     az containerapp up --name bropilot-mcp --resource-group <rg> --location <region> --source . \
+     az containerapp up --name testpilot-mcp --resource-group <rg> --location <region> --source . \
        --ingress external --target-port 3002 --env-vars MCP_API_KEY=<key>
-     az containerapp update --name bropilot-mcp --resource-group <rg> --min-replicas 0 --max-replicas 2
+     az containerapp update --name testpilot-mcp --resource-group <rg> --min-replicas 0 --max-replicas 2
      ```
      Prefer `--secrets` plus `secretref:` for the key in anything beyond a demo.
    - *A dev tunnel for a quick, temporary demo:* `npm run mcp:http`, then `devtunnel host -p 3002 --allow-anonymous`.

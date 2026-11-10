@@ -6,7 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { dataTools } from "./agents.js";
 import { hooks } from "./hooks.js";
 
-export const MCP_SERVER_NAME = "bropilot-live-data";
+export const MCP_SERVER_NAME = "testpilot-live-data";
 export const MCP_SERVER_VERSION = "1.0.0";
 
 const byName = new Map(dataTools.map((t) => [t.name, t]));

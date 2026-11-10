@@ -10,7 +10,7 @@ import { Telemetry, type TurnRecord } from "../server/telemetry.js";
 
 const dirs: string[] = [];
 const fresh = () => {
-  const dir = mkdtempSync(join(tmpdir(), "bropilot-telemetry-"));
+  const dir = mkdtempSync(join(tmpdir(), "testpilot-telemetry-"));
   dirs.push(dir);
   return { dir, t: new Telemetry(dir) };
 };
@@ -153,10 +153,10 @@ const tests: [string, () => void][] = [
     const { t } = fresh();
     t.recordTurn(turn({ ts: Date.now() + 1 }));
     const text = t.prometheus();
-    assert.match(text, /# TYPE bropilot_turns_total counter/);
-    assert.match(text, /bropilot_turns_total\{agent="seismicity-monitor",runtime="sdk",status="ok"\} 1/);
-    assert.match(text, /bropilot_ai_credits_total\{agent="seismicity-monitor",model="claude-sonnet-5.5"\} 3/);
-    assert.match(text, /bropilot_tool_calls_total\{tool="get_recent_earthquakes",status="ok"\} 1/);
+    assert.match(text, /# TYPE testpilot_turns_total counter/);
+    assert.match(text, /testpilot_turns_total\{agent="seismicity-monitor",runtime="sdk",status="ok"\} 1/);
+    assert.match(text, /testpilot_ai_credits_total\{agent="seismicity-monitor",model="claude-sonnet-5.5"\} 3/);
+    assert.match(text, /testpilot_tool_calls_total\{tool="get_recent_earthquakes",status="ok"\} 1/);
     for (const line of text.trim().split("\n")) assert.ok(line.startsWith("#") || /^[a-z0-9_]+(\{[^}]*\})? -?[\d.]+$/.test(line), `bad line: ${line}`);
   }],
   ["delegated turns are tagged and totaled", () => {
@@ -181,7 +181,7 @@ const tests: [string, () => void][] = [
     assert.equal(m.http, 2);
     assert.equal(m.stdio, 1);
     assert.deepEqual(m.tools.map((x) => [x.tool, x.calls, x.errors]), [["get_cisa_kev", 2, 1], ["get_epss", 1, 0]]);
-    assert.match(t.prometheus(), /bropilot_mcp_calls_total\{tool="get_cisa_kev",transport="stdio",status="error"\} 1/);
+    assert.match(t.prometheus(), /testpilot_mcp_calls_total\{tool="get_cisa_kev",transport="stdio",status="error"\} 1/);
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(new Telemetry(dir).metrics(HOUR).mcp.calls, 3);
   }],

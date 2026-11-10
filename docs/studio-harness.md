@@ -1,6 +1,7 @@
 # Modern Copilot Studio agents (GitHub Copilot harness)
 
-Copilot Studio has two agent generations. The six **Bropilot** agents described in [agents.md](agents.md) use the
+Copilot Studio has two agent generations. The six standard-harness agents (named *Bropilot ...* in Studio, see the naming note
+in the [README](../README.md)) described in [agents.md](agents.md) use the
 **standard harness** (topics, a generative-answers orchestrator). The six agents here use the newer **GitHub Copilot
 harness**: you describe the agent in natural language, and a more capable orchestration runtime (the same technology
 family as GitHub Copilot, run entirely inside Copilot Studio) plans, calls tools, searches knowledge and works in a

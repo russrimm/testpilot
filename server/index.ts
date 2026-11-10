@@ -19,7 +19,7 @@ const app = Fastify({ logger: { level: "info" } });
 const manager = new ConversationManager();
 const studio = new StudioRuntime();
 const foundry = new FoundryRuntime();
-const telemetry = new Telemetry(process.env.BROPILOT_DATA_DIR ?? join(root, "data"));
+const telemetry = new Telemetry(process.env.TESTPILOT_DATA_DIR ?? join(root, "data"));
 manager.telemetry = telemetry;
 telemetry.copilotCheck = async () => {
   const s = await manager.authStatus();

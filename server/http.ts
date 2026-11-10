@@ -1,6 +1,6 @@
 import { hooks } from "./hooks.js";
 
-const USER_AGENT = "bropilot-agent-showcase/1.0 (demo app)";
+const USER_AGENT = "testpilot-agent-showcase/1.0 (demo app)";
 
 export class SourceError extends Error {}
 

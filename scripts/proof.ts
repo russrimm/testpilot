@@ -152,7 +152,7 @@ for (const [i, c] of cases.entries()) {
       status: d.className,
     })),
   );
-  await banner(page, `Bropilot app (Copilot SDK runtime) | ${BASE} | prompt sent ${sentAt} | answered ${answeredAt}`);
+  await banner(page, `TestPilot app (Copilot SDK runtime) | ${BASE} | prompt sent ${sentAt} | answered ${answeredAt}`);
   await page.evaluate(() => (document.querySelector(".messages") as HTMLElement).scrollTo(0, 0));
   await page.screenshot({ path: join(OUT, `${n}-${agent.id}-app-1-tool-calls.png`) });
   await page.evaluate(() => (document.querySelector(".messages") as HTMLElement).scrollTo(0, 1e6));

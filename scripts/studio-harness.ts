@@ -3,7 +3,7 @@
 //   npx tsx scripts/studio-harness.ts --push     -> also push the workspaces to the environment, then pull
 //   npx tsx scripts/studio-harness.ts --publish  -> also publish each agent
 //   --only seismicity-monitor                    -> limit every step to the named source agents (comma separated)
-//   --no-mcp                                     -> legacy setup without the Bropilot MCP tool (knowledge search only). By default every
+//   --no-mcp                                     -> legacy setup without the TestPilot MCP tool (knowledge search only). By default every
 //                                                   agent gets the MCP tool (copying the connection of new_BropilotGHSeismicity, which was
 //                                                   created once in the Studio UI), maker credentials and tool-first instructions.
 // Workspaces live in copilot-studio-harness/<agent>/ (the .mcs/ folder is git-ignored by pac and must never be printed).

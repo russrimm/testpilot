@@ -19,7 +19,7 @@ interface Check {
   run(answer: string): Promise<Verdict>;
 }
 
-const UA = { "User-Agent": "bropilot-compare/1.0 (demo app)" };
+const UA = { "User-Agent": "testpilot-compare/1.0 (demo app)" };
 const getJson = async <T>(url: string): Promise<T> => {
   const res = await fetch(url, { headers: { Accept: "application/json", ...UA }, signal: AbortSignal.timeout(30_000) });
   if (!res.ok) throw new Error(`${new URL(url).host} returned HTTP ${res.status}`);

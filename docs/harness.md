@@ -31,7 +31,7 @@ Same layering as the other runtimes, generated from the code so it cannot drift:
 
 ```text
 L0  Platform prompt (Foundry managed Copilot harness)
- └─ L1  Parent prompt: LIVE_DATA_RULES (server/agents.ts, shared with every Bropilot agent)
+ └─ L1  Parent prompt: LIVE_DATA_RULES (server/agents.ts, shared with every TestPilot agent)
      └─ L2  Original prompt: the specialist's own prompt (server/agents.ts)
          └─ L4  Harness layer: runtime note, the exact endpoints to call, method (server/harness.ts)
              └─ L5  User prompt

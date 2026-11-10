@@ -20,7 +20,7 @@ await page.waitForTimeout(1500);
 const stamp = new Date().toISOString();
 await page.evaluate((s) => {
   const d = document.createElement("div");
-  d.textContent = `Bropilot Monitoring | ${location.origin}/#monitor | window 24 hours | captured ${s}`;
+  d.textContent = `TestPilot Monitoring | ${location.origin}/#monitor | window 24 hours | captured ${s}`;
   d.style.cssText = "position:fixed;bottom:0;left:0;right:0;z-index:99;background:#0b0b0b;color:#4ade80;font:600 13px Consolas,monospace;padding:7px 12px;border-top:2px solid #4ade80";
   document.body.appendChild(d);
 }, stamp);

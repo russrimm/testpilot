@@ -1,6 +1,6 @@
 # MCP-only image: serves the live-data tools at /mcp (and /healthz). No chat API, UI or Copilot sign-in.
-# Build:  docker build -t bropilot-mcp .
-# Run:    docker run -p 3002:3002 -e MCP_API_KEY=<long random key> bropilot-mcp
+# Build:  docker build -t testpilot-mcp .
+# Run:    docker run -p 3002:3002 -e MCP_API_KEY=<long random key> testpilot-mcp
 FROM node:22-alpine
 WORKDIR /app
 COPY package.json package-lock.json ./

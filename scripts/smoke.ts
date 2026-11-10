@@ -59,7 +59,7 @@ const checks: [string, boolean, string][] = [
   ["Copilot SDK probed", m.copilot?.ok === true, m.copilot?.detail ?? "not probed yet"],
 ];
 const prom = await (await fetch(`${base}/metrics`)).text();
-checks.push(["prometheus output", /bropilot_turns_total\{/.test(prom) && /bropilot_ai_credits_total\{/.test(prom) && /bropilot_upstream_up\{/.test(prom), `${prom.split("\n").length} lines`]);
+checks.push(["prometheus output", /testpilot_turns_total\{/.test(prom) && /testpilot_ai_credits_total\{/.test(prom) && /testpilot_upstream_up\{/.test(prom), `${prom.split("\n").length} lines`]);
 for (const [name, ok, detail] of checks) {
   console.log(`${ok ? "PASS" : "FAIL"} monitoring: ${name} (${detail})`);
   if (!ok) failed = true;

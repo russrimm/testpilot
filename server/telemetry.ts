@@ -248,7 +248,7 @@ export class Telemetry {
     const t0 = performance.now();
     let result: ProbeResult;
     try {
-      const send = (url: string) => fetch(url, { method: p.method ?? "GET", headers: { "User-Agent": "bropilot-monitor/1.0", ...p.headers }, signal: AbortSignal.timeout(10_000) });
+      const send = (url: string) => fetch(url, { method: p.method ?? "GET", headers: { "User-Agent": "testpilot-monitor/1.0", ...p.headers }, signal: AbortSignal.timeout(10_000) });
       let res = await send(p.url());
       if (res.status === 404 && p.fallbackUrl) res = await send(p.fallbackUrl());
       const ms = Math.round(performance.now() - t0);
@@ -469,29 +469,29 @@ export class Telemetry {
       return m;
     };
 
-    metric("bropilot_process_start_time_seconds", "Process start time.", "gauge", [[{}, Math.floor(this.startedAt / 1000)]]);
-    metric("bropilot_active_turns", "Turns currently in flight.", "gauge", [[{}, this.active.size]]);
-    metric("bropilot_turns_total", "Completed agent turns.", "counter",
+    metric("testpilot_process_start_time_seconds", "Process start time.", "gauge", [[{}, Math.floor(this.startedAt / 1000)]]);
+    metric("testpilot_active_turns", "Turns currently in flight.", "gauge", [[{}, this.active.size]]);
+    metric("testpilot_turns_total", "Completed agent turns.", "counter",
       [...group(mine, (t) => `${t.agentId}|${t.runtime}|${t.status}`)].map(([k, v]): Row => { const [agent, runtime, status] = k.split("|"); return [{ agent, runtime, status }, v.length]; }));
-    metric("bropilot_turn_duration_seconds_sum", "Total turn duration.", "counter",
+    metric("testpilot_turn_duration_seconds_sum", "Total turn duration.", "counter",
       [...group(mine, (t) => `${t.agentId}|${t.runtime}`)].map(([k, v]): Row => { const [agent, runtime] = k.split("|"); return [{ agent, runtime }, round(v.reduce((a, t) => a + t.durationMs, 0) / 1000, 3)]; }));
-    metric("bropilot_turn_duration_p95_seconds", "p95 turn duration over this process's turns.", "gauge",
+    metric("testpilot_turn_duration_p95_seconds", "p95 turn duration over this process's turns.", "gauge",
       [...group(mine, (t) => t.agentId)].map(([agent, v]): Row => [{ agent }, round(pct(sortNum(v.filter((t) => t.status !== "aborted").map((t) => t.durationMs)), 95) / 1000, 3)]));
-    metric("bropilot_tool_calls_total", "Tool calls made by agents.", "counter",
+    metric("testpilot_tool_calls_total", "Tool calls made by agents.", "counter",
       [...group(mine.flatMap((t) => t.tools), (x) => `${x.name}|${x.ok ? "ok" : "error"}`)].map(([k, v]): Row => { const [tool, status] = k.split("|"); return [{ tool, status }, v.length]; }));
-    metric("bropilot_ai_credits_total", "GitHub AI credits consumed (1 credit = $0.01).", "counter",
+    metric("testpilot_ai_credits_total", "GitHub AI credits consumed (1 credit = $0.01).", "counter",
       [...group(mine.filter((t) => t.runtime === "sdk"), (t) => `${t.agentId}|${t.model ?? "default"}`)].map(([k, v]): Row => { const [agent, model] = k.split("|"); return [{ agent, model }, round(v.reduce((a, t) => a + t.aiCredits, 0), 4)]; }));
-    metric("bropilot_tokens_total", "Model tokens used (SDK runtime).", "counter", [
+    metric("testpilot_tokens_total", "Model tokens used (SDK runtime).", "counter", [
       [{ type: "input" }, mine.reduce((a, t) => a + t.inputTokens, 0)],
       [{ type: "output" }, mine.reduce((a, t) => a + t.outputTokens, 0)],
       [{ type: "cache_read" }, mine.reduce((a, t) => a + t.cacheReadTokens, 0)],
     ]);
     const m = this.metrics(3_600_000);
-    metric("bropilot_mcp_calls_total", "Tool calls served by the MCP endpoint.", "counter",
+    metric("testpilot_mcp_calls_total", "Tool calls served by the MCP endpoint.", "counter",
       [...group(this.mcp.filter((c) => c.ts >= this.startedAt), (c) => `${c.tool}|${c.transport}|${c.ok ? "ok" : "error"}`)].map(([k, v]): Row => { const [tool, transport, status] = k.split("|"); return [{ tool, transport, status }, v.length]; }));
-    metric("bropilot_upstream_up", "1 if the data source is up (last probe succeeded and was fast), else 0.", "gauge", m.upstream.map((u): Row => [{ source: u.id }, u.status === "up" ? 1 : 0]));
-    metric("bropilot_upstream_probe_ms", "Last probe latency in milliseconds.", "gauge", m.upstream.filter((u) => u.lastMs !== null).map((u): Row => [{ source: u.id }, u.lastMs as number]));
-    metric("bropilot_health", "Overall health: 0 healthy or idle, 1 degraded, 2 critical.", "gauge", [[{}, m.health === "critical" ? 2 : m.health === "degraded" ? 1 : 0]]);
+    metric("testpilot_upstream_up", "1 if the data source is up (last probe succeeded and was fast), else 0.", "gauge", m.upstream.map((u): Row => [{ source: u.id }, u.status === "up" ? 1 : 0]));
+    metric("testpilot_upstream_probe_ms", "Last probe latency in milliseconds.", "gauge", m.upstream.filter((u) => u.lastMs !== null).map((u): Row => [{ source: u.id }, u.lastMs as number]));
+    metric("testpilot_health", "Overall health: 0 healthy or idle, 1 degraded, 2 critical.", "gauge", [[{}, m.health === "critical" ? 2 : m.health === "degraded" ? 1 : 0]]);
     return lines.join("\n") + "\n";
   }
 }

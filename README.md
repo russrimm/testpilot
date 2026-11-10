@@ -1,4 +1,9 @@
-# Bropilot — live-data agents on the Copilot SDK and Copilot Studio
+# TestPilot — live-data agents on the Copilot SDK and Copilot Studio
+
+> **Naming.** This project was called *Bropilot* until 2026-11-10. The code, app, docs and metrics are now TestPilot. The
+> already-deployed cloud agents keep their original names because Copilot Studio schema names (`new_Bropilot...`), Foundry
+> and Azure resource names (`bropilot-harness`, `rg-bropilot-harness`) and the MCP tool's name ("Bropilot data tools") cannot
+> be renamed in place. Those names still appear in the docs where they identify a real resource.
 
 A web app with 6 live-data specialist agents plus a **Mission Control** orchestrator that work on **real, live data** (no mock data, no API keys). Each is a
 `@github/copilot-sdk` session with its own system prompt and typed tools that call public APIs, and each specialist is also

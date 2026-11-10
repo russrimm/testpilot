@@ -1,6 +1,6 @@
 # Monitoring
 
-Bropilot monitors all agent activity from inside the app. There is nothing extra to deploy, no new Azure resources and
+TestPilot monitors all agent activity from inside the app. There is nothing extra to deploy, no new Azure resources and
 **no added cost**: the dashboard is served by the same server, history is a local file, and the data sources are probed
 with free calls. Open it from the **Monitoring** tab (or `http://127.0.0.1:3001/#monitor`).
 
@@ -73,15 +73,16 @@ call remains in the history and in the screenshot above.
 | `GET /api/metrics?window=15m\|1h\|24h\|7d` | Full JSON snapshot used by the dashboard (health, alerts, totals, series, agents, tools, sources, recent turns) |
 | `GET /metrics` | Prometheus text format. Counters cover the current process so they stay monotonic |
 
-Prometheus series: `bropilot_turns_total{agent,runtime,status}`, `bropilot_turn_duration_seconds_sum`,
-`bropilot_turn_duration_p95_seconds`, `bropilot_tool_calls_total{tool,status}`, `bropilot_ai_credits_total{agent,model}`,
-`bropilot_tokens_total{type}`, `bropilot_upstream_up{source}`, `bropilot_upstream_probe_ms`, `bropilot_active_turns`,
-`bropilot_health` (0 healthy, 1 degraded, 2 critical).
+Prometheus series: `testpilot_turns_total{agent,runtime,status}`, `testpilot_turn_duration_seconds_sum`,
+`testpilot_turn_duration_p95_seconds`, `testpilot_tool_calls_total{tool,status}`, `testpilot_ai_credits_total{agent,model}`,
+`testpilot_tokens_total{type}`, `testpilot_upstream_up{source}`, `testpilot_upstream_probe_ms`, `testpilot_active_turns`,
+`testpilot_health` (0 healthy, 1 degraded, 2 critical). Before the rename to TestPilot (2026-11-10) these were `bropilot_*`;
+update dashboards and alerts that use the old names.
 
 ```yaml
 # prometheus.yml (Grafana, Azure Monitor managed Prometheus, or any scraper)
 scrape_configs:
-  - job_name: bropilot
+  - job_name: testpilot
     scrape_interval: 30s
     static_configs:
       - targets: ["127.0.0.1:3001"]
@@ -95,7 +96,7 @@ hosted service (Azure Monitor, Application Insights, Grafana Cloud) is optional 
 
 - **Stored locally** in `data/telemetry.jsonl` (gitignored): per turn the agent, runtime, model, outcome, timings, tool
   names and outcomes, token and credit counts, and a short error message. **Prompts and answers are not stored.** The
-  conversation id is truncated to 8 characters. Set `BROPILOT_DATA_DIR` to move it.
+  conversation id is truncated to 8 characters. Set `TESTPILOT_DATA_DIR` to move it.
 - **Retention:** 7 days. Expired and corrupt lines are removed on every start, and memory is capped at 10,000 turns.
 - **Visibility:** only turns that go through this app, on either runtime. Chats in Copilot Studio's own test panel or in
   other channels are not seen. Studio-side credit consumption is shown only as an estimate; the real figure is in the
@@ -109,7 +110,7 @@ hosted service (Azure Monitor, Application Insights, Grafana Cloud) is optional 
 | Variable | Default | Effect |
 |---|---|---|
 | `MONITOR_CREDIT_BUDGET_PER_DAY` | unset | Raises warning at 80% and critical at 100% of this many AI credits in 24 hours |
-| `BROPILOT_DATA_DIR` | `./data` | Where `telemetry.jsonl` is kept |
+| `TESTPILOT_DATA_DIR` | `./data` | Where `telemetry.jsonl` is kept (was `BROPILOT_DATA_DIR`) |
 | `GITHUB_TOKEN` | unset | Raises the GitHub quota the dashboard shows from 60 to 5,000 per hour |
 
 ## Verify it

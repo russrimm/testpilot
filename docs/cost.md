@@ -1,4 +1,4 @@
-# Cost: what Bropilot costs, what is proven, and what can move
+# Cost: what TestPilot costs, what is proven, and what can move
 
 Last verified **2026-11-08**. Every figure below is labeled one of:
 
@@ -13,8 +13,8 @@ Last verified **2026-11-08**. Every figure below is labeled one of:
 
 | Question | Answer | Basis |
 |---|---|---|
-| Does Bropilot add any Azure spend? | **$0.** Everything runs locally; the audit shows the tools contact six public hosts, none of them Azure. | Measured ([audit](proof.md)) |
-| Does it use Azure AI Foundry? | **No.** No Foundry model or agent is called by the app or by the Studio agents. The Foundry lines in this subscription's bill are unrelated (see [below](#azure-subscription-bill-not-caused-by-bropilot)). | Measured |
+| Does TestPilot add any Azure spend? | **$0.** Everything runs locally; the audit shows the tools contact six public hosts, none of them Azure. | Measured ([audit](proof.md)) |
+| Does it use Azure AI Foundry? | **No.** No Foundry model or agent is called by the app or by the Studio agents. The Foundry lines in this subscription's bill are unrelated (see [below](#azure-subscription-bill-not-caused-by-testpilot)). | Measured |
 | What does one agent turn cost on the Copilot SDK? | **1.1 to 5.2 AI credits = $0.011 to $0.052**; mean **3.1 credits = $0.031** on the default model. | Measured, 20 runs |
 | What does one message cost on a Copilot Studio agent? | **About 2 Copilot Credits ($0.02) at the floor**, more if orchestration actions are billed. Not measured. | Published rate + estimate |
 | What are the data sources' costs? | **$0** today. Free tiers with limits and terms (see [data APIs](#free-data-apis-0-today-with-limits)). | Published |
@@ -167,7 +167,7 @@ use 2,000 to 7,000 credits ($20 to $70 pay-as-you-go), so a pack would waste mos
 | NYISO public files | $0, no key | Public market data files; check NYISO's terms before redistributing. |
 | Open-Meteo | $0 free tier | Free tier is for evaluation and prototyping: about 600 calls/min, 5,000/hour, 10,000/day, 300,000/month. **A paid plan is needed for commercial use** ([pricing](https://open-meteo.com/en/pricing)). |
 
-## Azure subscription bill (not caused by Bropilot)
+## Azure subscription bill (not caused by TestPilot)
 
 Queried with the Cost Management API (`ActualCost`, the connected demo subscription, USD).
 
@@ -186,7 +186,7 @@ Queried with the Cost Management API (`ActualCost`, the connected demo subscript
 
 What the Foundry lines are (month to date, by meter): Foundry Tools is mostly **TTS Standard Avatar Batch Speech
 ($9.00)** plus text-to-speech characters; Foundry Models is token meters for a "5.5" model and an image model. None of
-this comes from Bropilot, which makes no Azure calls. It is shown because it is the subscription this work was connected to and
+this comes from TestPilot, which makes no Azure calls. It is shown because it is the subscription this work was connected to and
 it illustrates what Foundry billing looks like (per-token and per-unit meters in the Azure bill, separate from Copilot
 Studio credits).
 
@@ -245,7 +245,7 @@ Studio credits).
 3. **Rate limits are tight:** about 4 queries per minute per scope.
 4. **Do not extrapolate month-to-date naively.** $64.55 over 8 days would project to about $242 a month, but October was
    $69.14 and several resources (for example the `P0v3` App Service plan and Defender for Cloud) look newer than the
-   start of October. Verify before treating the run rate as real. This is unrelated to Bropilot.
+   start of October. Verify before treating the run rate as real. This is unrelated to TestPilot.
 
 ## Reproduce and verify
 

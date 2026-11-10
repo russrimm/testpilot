@@ -1,4 +1,4 @@
-// Updates the STANDARD Copilot Studio agents with the Bropilot MCP server as a tool. An agent that lacks the tool gets it
+// Updates the STANDARD Copilot Studio agents with the TestPilot MCP server as a tool. An agent that lacks the tool gets it
 // attached (the connection of the seismicity agent, created once in the Studio UI, is reused). For every agent it clones
 // the live agent, writes the tool-first instructions, sets the MCP tool to maker credentials (authMode Invoker asks every
 // caller to "Connect your account", which API callers cannot do), pushes and publishes.

@@ -115,7 +115,7 @@ const gh = (await (await fetch("https://api.github.com/repos/github/copilot-sdk/
 const ghNewest = gh.find((i) => !i.pull_request)?.number;
 checks.push({ name: "GitHub newest open issue equals the tool's newest", ok: ghNewest === out.list_issues.issues[0].number, detail: `tool=#${out.list_issues.issues[0].number} github=#${ghNewest}` });
 
-const nws = (await (await fetch("https://api.weather.gov/points/31.9973,-102.0779", { headers: { "User-Agent": "bropilot-audit" } })).json()) as any;
+const nws = (await (await fetch("https://api.weather.gov/points/31.9973,-102.0779", { headers: { "User-Agent": "testpilot-audit" } })).json()) as any;
 const nwsCity = nws.properties.relativeLocation.properties.city;
 checks.push({ name: "NWS location equals the tool's location", ok: out.get_hourly_forecast.location.startsWith(nwsCity), detail: `tool=${out.get_hourly_forecast.location} nws=${nwsCity}` });
 

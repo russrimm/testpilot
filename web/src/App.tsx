@@ -118,7 +118,7 @@ export function App() {
       throw new Error("Sign-in timed out. Try again.");
     } catch (e) {
       const msg = (e as Error).message;
-      setSignInError(msg === "Failed to fetch" ? "Cannot reach the Bropilot server. Make sure `npm start` is running, then try again." : msg);
+      setSignInError(msg === "Failed to fetch" ? "Cannot reach the TestPilot server. Make sure `npm start` is running, then try again." : msg);
     } finally {
       setSigningIn(false);
     }
@@ -140,7 +140,7 @@ export function App() {
   return (
     <div className="app">
       <header>
-        <h1>🛰️ Bropilot <span>agent showcase on the Copilot SDK &amp; Copilot Studio</span></h1>
+        <h1>🛰️ TestPilot <span>agent showcase on the Copilot SDK &amp; Copilot Studio</span></h1>
         <div className="segmented tabs" role="tablist" aria-label="View">
           <button role="tab" aria-selected={view === "agents"} className={view === "agents" ? "active" : ""} onClick={() => setView("agents")}>Agents</button>
           <button role="tab" aria-selected={view === "compare"} className={view === "compare" ? "active" : ""} onClick={() => setView("compare")}>Compare</button>

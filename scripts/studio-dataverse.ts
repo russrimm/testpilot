@@ -1,4 +1,4 @@
-// Dataverse helpers for attaching the Bropilot MCP tool to Copilot Studio agents. Copilot Studio's own tooling cannot add an
+// Dataverse helpers for attaching the TestPilot MCP tool to Copilot Studio agents. Copilot Studio's own tooling cannot add an
 // MCP tool, but an agent's tool is only a component plus a connection reference. A connection reference is created here,
 // bound to the connection that already exists (made once in the Studio UI), and the tool component is then pushed with pac.
 // Never print access tokens or connection values.
