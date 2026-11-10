@@ -256,3 +256,4 @@ form button:disabled { opacity: 0.5; cursor: default; }
 .matrix summary h3 { display: inline; }
 .matrix th[scope="row"] { color: var(--muted); font-weight: 500; text-transform: none; font-size: 0.8rem; width: 12%; }
 .matrix table { margin-top: 10px; }
+.compare > * { flex-shrink: 0; }
