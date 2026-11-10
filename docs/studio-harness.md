@@ -45,8 +45,7 @@ Requires `pac` 2.14 or later signed in to the environment and `STUDIO_ENVIRONMEN
 print it). To remove an agent: `pac copilot delete --bot <schema name> --confirm`, then delete its solution.
 
 Chat from code with `StudioRuntime.chatBySchema(conversationId, key, schemaName, message, emit, signal)`
-(`server/studio.ts`), or from the app: choose **Copilot Harness** in the header switch. The agent shows the
-**Microsoft Copilot Harness Agent** tag.
+(`server/studio.ts`), or from the app: pick one of the **Microsoft Copilot Harness Agent** cards.
 
 ## Live comparison (2026-11-10, same question through the app)
 

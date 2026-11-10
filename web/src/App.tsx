@@ -23,11 +23,11 @@ export function App() {
   const [models, setModels] = useState<{ id: string; name: string }[]>([]);
   const [status, setStatus] = useState<{ ok: boolean; error?: string } | null>(null);
   const [studio, setStudio] = useState<StudioStatus>({ configured: false, signedIn: false });
-  const [runtime, setRuntime] = useState<Runtime>("sdk");
   const [signingIn, setSigningIn] = useState(false);
   const [signInError, setSignInError] = useState("");
   const [filter, setFilter] = useState<Vertical | "all">("all");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState<Runtime | "all">("all");
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [model, setModel] = useState("");
 
   const refreshStudio = useCallback(() => fetch("/api/studio/status").then((r) => r.json()).then(setStudio).catch(() => {}), []);
@@ -64,8 +64,15 @@ export function App() {
     }
   };
 
-  const visible = useMemo(() => agents.filter((a) => filter === "all" || a.vertical === filter), [agents, filter]);
-  const selected = agents.find((a) => a.id === selectedId) ?? null;
+  // One entry per deployed agent. A deployed agent is exactly one type; the same specialist prompt deployed to another
+  // platform is a separate agent with its own entry and tag.
+  const entries = useMemo(() => agents.flatMap((agent) => agent.deployments.map((deployment) => ({ key: `${agent.id}|${deployment.runtime}`, agent, deployment }))), [agents]);
+  const visible = useMemo(
+    () => entries.filter((e) => (filter === "all" || e.agent.vertical === filter) && (typeFilter === "all" || e.deployment.runtime === typeFilter)),
+    [entries, filter, typeFilter],
+  );
+  const selected = entries.find((e) => e.key === selectedKey) ?? null;
+  const runtime: Runtime = selected?.deployment.runtime ?? "sdk";
 
   return (
     <div className="app">
@@ -78,18 +85,12 @@ export function App() {
           </button>
         </div>
         <div className="header-right">
-          <div className="segmented" role="group" aria-label="Agent runtime">
-            <button className={runtime === "sdk" ? "active" : ""} onClick={() => setRuntime("sdk")} title={RUNTIME_LABEL.sdk}>Copilot SDK</button>
-            <button className={runtime === "studio" ? "active" : ""} onClick={() => setRuntime("studio")} disabled={!studio.configured} title={studio.configured ? `Chat with the ${RUNTIME_LABEL.studio}s published in Copilot Studio` : "Set STUDIO_* in .env"}>Standard Harness</button>
-            <button className={runtime === "studio-gh" ? "active" : ""} onClick={() => setRuntime("studio-gh")} disabled={!studio.configured} title={studio.configured ? `Chat with the ${RUNTIME_LABEL["studio-gh"]}s published in Copilot Studio` : "Set STUDIO_* in .env"}>Copilot Harness</button>
-            <button className={runtime === "foundry" ? "active" : ""} onClick={() => setRuntime("foundry")} title={`Chat with the ${RUNTIME_LABEL.foundry}s in your Foundry project (through azd)`}>Foundry</button>
-          </div>
           {(runtime === "studio" || runtime === "studio-gh") && studio.configured && (studio.signedIn
             ? <span className="pill ok" title={studio.user}>Signed in</span>
             : <button className="signin" onClick={signIn} disabled={signingIn}>{signingIn ? "Check your browser…" : "Sign in to Copilot Studio"}</button>)}
           <label>
             Model
-            <select value={model} onChange={(e) => setModel(e.target.value)} disabled={runtime !== "sdk"}>
+            <select value={model} onChange={(e) => setModel(e.target.value)} disabled={runtime !== "sdk"} title={runtime === "sdk" ? undefined : "The model is set on the deployed agent"}>
               <option value="">Default</option>
               {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
@@ -108,16 +109,22 @@ export function App() {
               <button key={v.id} className={filter === v.id ? "active" : ""} onClick={() => setFilter(v.id)}>{v.label}</button>
             ))}
           </nav>
+          <nav aria-label="Agent type">
+            <button className={typeFilter === "all" ? "active" : ""} onClick={() => setTypeFilter("all")}>All types</button>
+            {(Object.keys(RUNTIME_LABEL) as Runtime[]).map((r) => (
+              <button key={r} className={typeFilter === r ? "active" : ""} onClick={() => setTypeFilter(r)} title={RUNTIME_LABEL[r]}>{RUNTIME_LABEL[r].replace(" Agent", "")}</button>
+            ))}
+          </nav>
           <div className="cards">
-            {visible.map((a) => (
-              <button key={a.id} className={`card ${a.vertical} ${selectedId === a.id ? "selected" : ""}`} onClick={() => setSelectedId(a.id)}>
+            {visible.map(({ key, agent: a, deployment: d }) => (
+              <button key={key} className={`card ${a.vertical} ${selectedKey === key ? "selected" : ""}`} onClick={() => setSelectedKey(key)}>
                 <div className="icon">{a.icon}</div>
                 <div>
                   <h3>{a.name}</h3>
                   <p>{a.tagline}</p>
-                  <small>{VERTICAL_LABEL[a.vertical]} · {a.tools.length} {a.tools.length === 1 ? "tool" : "tools"}</small>
-                  <div className="tags" aria-label="Deployments">
-                    {a.deployments.map((d) => <span key={d.runtime} className={`runtime-tag ${d.runtime} ${d.runtime === runtime ? "on" : ""}`}>{d.label}</span>)}
+                  <small>{VERTICAL_LABEL[a.vertical]} · {d.runtime === "sdk" ? `${a.tools.length} ${a.tools.length === 1 ? "tool" : "tools"}` : d.ref}</small>
+                  <div className="tags">
+                    <span className={`runtime-tag ${d.runtime} on`}>{d.label}</span>
                   </div>
                 </div>
               </button>
@@ -125,7 +132,7 @@ export function App() {
           </div>
         </section>
         <section className="workspace">
-          {selected ? <Chat key={`${selected.id}:${model}:${runtime}`} agent={selected} model={model} runtime={runtime} studioReady={studio.signedIn} /> : <div className="empty">Pick an agent from the gallery to start chatting.</div>}
+          {selected ? <Chat key={`${selected.key}:${model}`} agent={selected.agent} model={model} runtime={runtime} studioReady={studio.signedIn} /> : <div className="empty">Pick an agent from the gallery to start chatting.</div>}
         </section>
       </main>
       </>

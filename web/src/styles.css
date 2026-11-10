@@ -207,3 +207,4 @@ form button:disabled { opacity: 0.5; cursor: default; }
 }
 
 @media (min-width: 1750px) { header h1 span { display: inline; } }
+.gallery nav + nav { padding-top: 0; }
