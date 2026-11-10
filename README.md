@@ -35,12 +35,11 @@ a separate agent on that platform, not one agent with several harnesses:
 |---|---|---|---|
 | **Copilot SDK Agent** | A GitHub Copilot SDK session in this app with typed live-data tools | 7 | this README |
 | **Standard Harness Agent** | Copilot Studio agent on the standard harness (topics, generative answers) | 6 | [docs/agents.md](docs/agents.md) |
-| **Microsoft Copilot Harness Agent** | Copilot Studio agent on the GitHub Copilot harness (CliCopilot) | 3 | [docs/studio-harness.md](docs/studio-harness.md) |
-| **Microsoft Foundry Agent** | Foundry Prompt agent on the managed Copilot harness, reached through zd | 3 | [docs/harness.md](docs/harness.md) |
+| **Microsoft Copilot Harness Agent** | Copilot Studio agent on the GitHub Copilot harness (`CliCopilot`) | 3 | [docs/studio-harness.md](docs/studio-harness.md) |
+| **Microsoft Foundry Agent** | Foundry Prompt agent on the managed Copilot harness, reached through its Responses endpoint | 3 | [docs/harness.md](docs/harness.md) |
 
-Selecting a card chats with that exact agent. Each agent keeps its own conversation while you browse other cards (a reply keeps streaming in the background); use **New chat** to clear it, and note the model is fixed per chat. Tags come from server/deployments.ts, which reads the same tables the deploy
-scripts use, so a card only exists when that agent is deployed. Foundry chat runs zd ai agent invoke in
-oundry-harness/ (azd 1.37 or later; set AZD_PATH to override) and replies arrive whole.
+Selecting a card chats with that exact agent. Each agent keeps its own conversation while you browse other cards (a reply keeps streaming in the background); use **New chat** to clear it, and note the model is fixed per chat. Tags come from `server/deployments.ts`, which reads the same tables the deploy
+scripts use, so a card only exists when that agent is deployed. Foundry chat calls the agent's Responses endpoint with your Azure CLI sign-in (project endpoint from the azd environment in `foundry-harness/`, or `FOUNDRY_PROJECT_ENDPOINT`); replies arrive whole and include the tool steps and token usage.
 
 **Compare tab and cost.** Every reply in the chat shows its time, tool steps and cost, and each cost carries a label: **Measured** (service-reported), **Calculated** (reported tokens x a published price), **Estimated** (rate card; not a bill) or **Unknown**. The **Compare** tab asks all of an agent's platforms the same question at once, checks each answer against the public source (USGS, CISA, NWS), and shows a scorecard plus a capability matrix. Results of a 3-run benchmark, the cost basis per platform and the cautions are in [docs/platform-comparison.md](docs/platform-comparison.md); rerun with `npm run compare`.
 
