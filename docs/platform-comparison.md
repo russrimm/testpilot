@@ -43,10 +43,13 @@ has no tool-inventory API):
 | **GitHub harness** (Studio) | its own, plus the other 11 to 14 (MCP tool not yet limited, see below) | `web_search`, `browse` | `bash`, built in on every agent (cannot be turned off) |
 
 Before this check every Studio agent saw all 16 typed tools, and the Standard agents had no code execution. The Standard agents
-are now scoped to exactly their SDK tools. On the GitHub harness the same `tools: UseSpecificTools` key that works on Standard
-is stored but ignored at run time, and Microsoft publishes no schema for that component, so those agents still see the
-other agents' typed tools (the instructions name each agent's own tools). The UI has per-tool toggles for the GitHub harness;
-the field they write is not yet known.
+are now scoped to exactly their SDK tools. The GitHub harness could not be scoped the same way: the `tools: UseSpecificTools`
+key that works on Standard is stored but ignored at run time, Microsoft publishes no schema for that component, and turning
+tools off with the per-tool toggles in the Copilot Studio UI (tested on Seismicity, 2026-11-11) rewrote the component without
+writing any tool selection, and the agent still listed all 16. So those agents still see the other agents' typed tools; their
+instructions name each agent's own tools. A per-agent API key on the MCP server (each GitHub-harness agent's connection
+presenting a different key, the server returning only that agent's tools) would scope them without any Studio feature, but is
+not built.
 
 Spot check on 2026-11-10, same question, same minute: the top three NYISO zones were LONGIL $55.95, NPX $34.44 and
 N.Y.C. $29.14 per MWh (with the same congestion values) on the Foundry, GitHub harness and Standard agents.
