@@ -25,9 +25,9 @@ export function projectEndpoint(): string | undefined {
 
 let cachedToken: { value: string; at: number } | undefined;
 
-/** An Entra token for Foundry from the signed-in Azure CLI (the same sign-in azd uses). Cached for 30 minutes. */
+/** An Entra token for Foundry from the signed-in Azure CLI (the same sign-in azd uses). Cached briefly: `az` can return a token close to expiry. */
 export async function foundryToken(): Promise<string> {
-  if (cachedToken && Date.now() - cachedToken.at < 30 * 60_000) return cachedToken.value;
+  if (cachedToken && Date.now() - cachedToken.at < 10 * 60_000) return cachedToken.value;
   const value = await new Promise<string>((resolve, reject) => {
     exec("az account get-access-token --resource https://ai.azure.com --query accessToken -o tsv", { timeout: 60_000 }, (err, out, errOut) => {
       if (err || !out.trim()) reject(new Error(`Could not get an Azure token for Foundry. Run \`az login\` as the account that owns the project. ${(errOut || err?.message || "").split("\n")[0]}`));
