@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { agents } from "../server/agents.js";
 import { studioSchemaName } from "../server/studioNames.js";
 import { studioInstructionsFor } from "../server/prompts.js";
+import { expectedTools, scopeStandardMcp, setCodeInterpreter } from "../server/studioTools.js";
 import { ensureRef, templateRef, type ConnectionRef } from "./studio-dataverse.js";
 
 /** An agent that already has the MCP tool attached and bound (created in the Studio UI); the others copy its connection. */
@@ -46,7 +47,9 @@ for (const id of only) {
     let end = start + 1;
     while (end < lines.length && (lines[end] === "" || /^\s/.test(lines[end]))) end++;
     lines.splice(start, end - start, "instructions: |", ...text.split("\n").map((l) => (l ? `  ${l}` : "")), "");
-    writeFileSync(agentPath, lines.join("\n"));
+    // Same tools as the other platforms: code execution where the Foundry agent has a shell, and the MCP tool limited to this agent's own tools.
+    const expected = expectedTools(id);
+    writeFileSync(agentPath, setCodeInterpreter(lines.join("\n"), expected.code));
 
     const toolsDir = join(dir, "agents");
     mkdirSync(toolsDir, { recursive: true });
@@ -84,12 +87,12 @@ for (const id of only) {
       const p = join(toolsDir, f);
       const src = readFileSync(p, "utf8");
       if (!/ModelContextProtocolMetadata/.test(src)) continue;
-      writeFileSync(p, src.replace(/^(\s*mode:\s*).*$/m, "$1Maker"));
+      writeFileSync(p, scopeStandardMcp(src.replace(/^(\s*mode:\s*).*$/m, "$1Maker"), expected.typed));
       tools++;
     }
     if (!tools) throw new Error(`${id}: no MCP tool could be attached.`);
 
-    console.log(`push ${schema} (${text.length} chars of instructions, ${tools} MCP tool set to maker credentials)`);
+    console.log(`push ${schema} (${text.length} chars of instructions, ${tools} MCP tool set to maker credentials and limited to ${expected.typed.join(", ")}; code interpreter ${expected.code ? "on" : "off"})`);
     console.log(last(pac("copilot", "push", "--project-dir", dir), 2));
     if (!args.includes("--no-publish")) console.log(last(pac("copilot", "publish", "--bot", schema)));
   } finally {

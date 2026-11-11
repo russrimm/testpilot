@@ -30,6 +30,24 @@ The SDK and both Studio platforms therefore run **the same tool code** (`server/
 re-implement the calls from the endpoint lists in `server/harness.ts`. All twelve Studio agents have the MCP tool attached;
 this is checked by the live runs below, not just by configuration.
 
+### Tool parity across the four platforms
+
+What each deployment can call, checked by `npm run studio:tools` (it asks every Studio agent to list its tools; Copilot Studio
+has no tool-inventory API):
+
+| | Typed tools (this agent's own) | Web | Code execution |
+|---|---|---|---|
+| Copilot SDK | its own tools only (`availableTools: custom:*`, no built-ins) | none | none |
+| Microsoft Foundry | none (calls the APIs itself) | `web` | `shell` on 5 of 6 agents (not Field Weather) |
+| **Standard** (Studio) | **exactly its own**, the MCP tool limited to them (`UseSpecificTools`) | `UniversalSearchTool` | `CodeTool`, switched on only where Foundry has a shell |
+| **GitHub harness** (Studio) | its own, plus the other 11 to 14 (MCP tool not yet limited, see below) | `web_search`, `browse` | `bash`, built in on every agent (cannot be turned off) |
+
+Before this check every Studio agent saw all 16 typed tools, and the Standard agents had no code execution. The Standard agents
+are now scoped to exactly their SDK tools. On the GitHub harness the same `tools: UseSpecificTools` key that works on Standard
+is stored but ignored at run time, and Microsoft publishes no schema for that component, so those agents still see the
+other agents' typed tools (the instructions name each agent's own tools). The UI has per-tool toggles for the GitHub harness;
+the field they write is not yet known.
+
 Spot check on 2026-11-10, same question, same minute: the top three NYISO zones were LONGIL $55.95, NPX $34.44 and
 N.Y.C. $29.14 per MWh (with the same congestion values) on the Foundry, GitHub harness and Standard agents.
 
