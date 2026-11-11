@@ -13,6 +13,7 @@ import { ConversationManager, type StreamEvent } from "./sessions.js";
 import { StudioRuntime } from "./studio.js";
 import { studioSchemaName } from "./studioNames.js";
 import { Telemetry } from "./telemetry.js";
+import { readModels, setModel } from "./models.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const app = Fastify({ logger: { level: "info" } });
@@ -63,6 +64,31 @@ app.get("/api/models", async () => {
   }
 });
 
+/** The configured model of every deployment, read live from its platform. `?refresh=1` bypasses the one-minute cache. */
+app.get<{ Querystring: { refresh?: string } }>("/api/models/live", async (req, reply) => {
+  try {
+    const sdk = await manager.listModels().catch(() => []);
+    return { models: await readModels(sdk, req.query.refresh === "1"), checkedAt: new Date().toISOString() };
+  } catch (e) {
+    return reply.code(500).send({ error: (e as Error).message });
+  }
+});
+
+/** Changes the model of one deployed agent (Standard, GitHub harness or Foundry), streaming progress lines. */
+app.post<{ Body: { agentId: string; runtime: RuntimeKind; model: string; provider?: string } }>("/api/models/set", async (req, reply) => {
+  const b = req.body ?? ({} as never);
+  if (!b.agentId || !b.runtime || !b.model) return reply.code(400).send({ error: "agentId, runtime and model are required" });
+  reply.hijack();
+  const write = sse(reply.raw);
+  try {
+    const result = await setModel(b, (text) => write({ type: "log", text }));
+    write({ type: "done", result });
+  } catch (e) {
+    write({ type: "error", message: (e as Error).message });
+  }
+  reply.raw.end();
+});
+
 app.get("/api/status", async () => {
   try {
     return { ok: true, auth: await manager.authStatus() };
@@ -83,6 +109,7 @@ async function execute(kind: RuntimeKind, agentId: string, conversationId: strin
   };
 
   let thrown: string | undefined;
+  let servedModel: string | undefined;
   try {
     if (kind === "sdk") {
       await manager.chat(conversationId, agentId, message, model || undefined, emit, signal, rec);
@@ -92,7 +119,7 @@ async function execute(kind: RuntimeKind, agentId: string, conversationId: strin
       const target = agent && deploymentsFor(agent).find((d) => d.runtime === kind);
       if (!target?.ref) throw new Error(`${agent?.name ?? agentId} has no ${RUNTIME_LABEL[kind]} deployment.`);
       if (kind === "studio-gh") await studio.chatBySchema(conversationId, `${agentId}:gh`, target.ref, message, emit, signal);
-      else await foundry.chat(conversationId, target.ref, message, emit, signal, rec);
+      else servedModel = (await foundry.chat(conversationId, target.ref, message, emit, signal, rec)).model;
     }
   } catch (e) {
     thrown = (e as Error).message;
@@ -107,7 +134,8 @@ async function execute(kind: RuntimeKind, agentId: string, conversationId: strin
     steps: snap.toolNames.length,
     toolNames: snap.toolNames,
     tokens: kind === "sdk" || kind === "foundry" ? { input: u.inputTokens + u.cacheReadTokens, cached: u.cacheReadTokens, output: u.outputTokens } : null,
-    cost: costFor(kind, { ...u, ok: u.ok && !thrown }, { orchestrator: agent?.orchestrator }),
+    cost: costFor(kind, { ...u, ok: u.ok && !thrown }, { orchestrator: agent?.orchestrator, model: servedModel }),
+    model: servedModel,
   };
   out({ type: "stats", stats });
   rec.finish(signal.aborted, thrown);

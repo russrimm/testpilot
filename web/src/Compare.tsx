@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { RUNTIME_LABEL, sseJson, type AgentInfo, type CompareMessage, type Runtime, type ToolCall, type TurnStats, type Verdict } from "./api";
 import { Markdown } from "./Markdown";
 import { BASIS_HELP, BASIS_LABEL, CostBadge, VerdictBadge, seconds, usdText } from "./Stats";
+import { ModelLine, modelOf, type ModelInfo } from "./Models";
 
 interface Column {
   status: "waiting" | "running" | "done";
@@ -26,7 +27,7 @@ const MATRIX: { row: string; cells: Record<Runtime, string> }[] = [
   { row: "Where users reach it", cells: { sdk: "This app", studio: "Teams, Microsoft 365 and web channels", "studio-gh": "Teams, Microsoft 365 and web channels", foundry: "Its Foundry agent endpoint" } },
 ];
 
-export function Compare({ agents, studioReady }: { agents: AgentInfo[]; studioReady: boolean }) {
+export function Compare({ agents, studioReady, models }: { agents: AgentInfo[]; studioReady: boolean; models: ModelInfo[] }) {
   const candidates = agents.filter((a) => a.deployments.length > 1);
   const [agentId, setAgentId] = useState<string>("");
   const [prompt, setPrompt] = useState("");
@@ -124,6 +125,8 @@ export function Compare({ agents, studioReady }: { agents: AgentInfo[]; studioRe
                     {c.verdict && <VerdictBadge verdict={c.verdict} />}
                   </header>
                   <div className="muted small">{d.ref ?? "in-process session"}</div>
+                  <ModelLine info={modelOf(models, agent.id, d.runtime)} sdkChoice={d.runtime === "sdk" ? "Copilot default" : undefined} />
+                  {c.stats?.model && <div className="muted small" title="Reported by the service in its response, so this is the model that actually answered.">Served by {c.stats.model}</div>}
                   {c.status === "running" && <div className="thinking">working…</div>}
                   {c.error && <div className="error">⚠ {c.error}</div>}
                   {c.tools.length > 0 && (
@@ -148,15 +151,17 @@ export function Compare({ agents, studioReady }: { agents: AgentInfo[]; studioRe
             <section className="panel">
               <h3>Scorecard <span className="muted">(asked at {ranAt})</span></h3>
               <table>
-                <thead><tr><th>Platform</th><th>Answer</th><th>Total time</th><th>Steps</th><th>Cost per turn</th><th>Per 1,000 turns</th><th>What was counted</th></tr></thead>
+                <thead><tr><th>Platform</th><th>Model</th><th>Answer</th><th>Total time</th><th>Steps</th><th>Cost per turn</th><th>Per 1,000 turns</th><th>What was counted</th></tr></thead>
                 <tbody>
                   {agent.deployments.map((d) => {
                     const c = cols[d.runtime];
-                    if (!c?.stats) return <tr key={d.runtime}><td><span className={`runtime-tag ${d.runtime} on`}>{RUNTIME_LABEL[d.runtime]}</span></td><td colSpan={6} className="muted">{c?.error ?? "waiting"}</td></tr>;
+                    if (!c?.stats) return <tr key={d.runtime}><td><span className={`runtime-tag ${d.runtime} on`}>{RUNTIME_LABEL[d.runtime]}</span></td><td colSpan={7} className="muted">{c?.error ?? "waiting"}</td></tr>;
                     const s = c.stats;
+                    const mi = modelOf(models, agent.id, d.runtime);
                     return (
                       <tr key={d.runtime}>
                         <td><span className={`runtime-tag ${d.runtime} on`}>{RUNTIME_LABEL[d.runtime]}</span></td>
+                        <td>{s.model ?? (d.runtime === "sdk" ? "Copilot default" : mi?.currentName ?? "–")}<div className="muted small">{s.model ? "reported by the service" : d.runtime === "sdk" ? "not pinned" : "configured, not confirmed"}</div></td>
                         <td>{c.verdict ? <VerdictBadge verdict={c.verdict} /> : "–"}</td>
                         <td>{seconds(s.totalMs)}</td>
                         <td>{s.steps ? `${s.steps} (${[...new Set(s.toolNames)].join(", ")})` : "none shown"}</td>

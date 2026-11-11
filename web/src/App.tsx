@@ -4,6 +4,7 @@ import { Markdown } from "./Markdown";
 import { Compare } from "./Compare";
 import { StatsLine } from "./Stats";
 import { Monitor } from "./Monitor";
+import { ModelLine, ModelPanel, modelOf, useLiveModels, type ModelInfo } from "./Models";
 
 const VERTICAL_LABEL: Record<Vertical, string> = { "cross-industry": "Cross-industry", "oil-gas": "Oil & Gas", energy: "Energy & Utilities" };
 const HEALTH_DOT: Record<string, string> = { healthy: "●", degraded: "▲", critical: "■", idle: "○" };
@@ -33,6 +34,7 @@ export function App() {
   }, []);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const [models, setModels] = useState<{ id: string; name: string }[]>([]);
+  const live = useLiveModels();
   const [status, setStatus] = useState<{ ok: boolean; error?: string } | null>(null);
   const [studio, setStudio] = useState<StudioStatus>({ configured: false, signedIn: false });
   const [signingIn, setSigningIn] = useState(false);
@@ -136,6 +138,12 @@ export function App() {
   const activeChat = selected ? chatsRef.current[selected.key] : undefined;
   // The model is fixed for the life of a chat; change it by starting a new chat.
   const modelLocked = !!activeChat && activeChat.messages.length > 0;
+  const selectedModel = selected ? modelOf(live.models, selected.agent.id, runtime) : undefined;
+  // What the SDK chat for a card will use: the model fixed for that chat, else the header selection.
+  const sdkChoice = (key: string) => {
+    const id = chatsRef.current[key]?.messages.length ? chatsRef.current[key].model : model;
+    return id ? models.find((m) => m.id === id)?.name ?? id : "Copilot default";
+  };
 
   return (
     <div className="app">
@@ -152,18 +160,20 @@ export function App() {
           {(runtime === "studio" || runtime === "studio-gh") && studio.configured && (studio.signedIn
             ? <span className="pill ok" title={studio.user}>Signed in</span>
             : <button className="signin" onClick={signIn} disabled={signingIn}>{signingIn ? "Check your browser…" : "Sign in to Copilot Studio"}</button>)}
-          <label>
-            Model
-            <select value={modelLocked ? activeChat!.model : model} onChange={(e) => setModel(e.target.value)} disabled={runtime !== "sdk" || modelLocked} title={runtime !== "sdk" ? "The model is set on the deployed agent" : modelLocked ? "Start a new chat to change the model" : undefined}>
-              <option value="">Default</option>
-              {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </select>
-          </label>
+          {runtime === "sdk" ? (
+            <label>
+              Model
+              <select value={modelLocked ? activeChat!.model : model} onChange={(e) => setModel(e.target.value)} disabled={modelLocked} title={modelLocked ? "Start a new chat to change the model" : undefined}>
+                <option value="">Default</option>
+                {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </label>
+          ) : <ModelLine info={selectedModel} loading={live.loading} />}
           <span className={`pill ${status?.ok ? "ok" : "bad"}`} title={status?.error}>{status ? (status.ok ? "Copilot connected" : "Copilot not ready") : "…"}</span>
         </div>
       </header>
       {signInError && <div className="banner bad">⚠ {signInError}</div>}
-      {view === "monitor" ? <Monitor /> : view === "compare" ? <Compare agents={agents} studioReady={studio.signedIn} /> : (
+      {view === "monitor" ? <Monitor /> : view === "compare" ? <Compare agents={agents} studioReady={studio.signedIn} models={live.models} /> : (
       <>
       <div className="banner">Live data: agents query NYISO, NOAA/NWS, USGS, Open-Meteo, GitHub, Microsoft MSRC, CISA and FIRST.org in real time. Nothing is simulated; analysis is informational, not operational or financial advice.</div>
       <main>
@@ -191,6 +201,7 @@ export function App() {
                     <span className={`runtime-tag ${d.runtime} on`}>{d.label}</span>
                     {chatsRef.current[key]?.busy ? <span className="chat-state busy">● replying…</span> : chatsRef.current[key]?.messages.length ? <span className="chat-state">💬 chat kept</span> : null}
                   </div>
+                  <ModelLine info={modelOf(live.models, a.id, d.runtime)} loading={live.loading} sdkChoice={d.runtime === "sdk" ? sdkChoice(key) : undefined} />
                 </div>
               </button>
             ))}
@@ -203,6 +214,8 @@ export function App() {
               agent={selected.agent}
               runtime={runtime}
               chat={activeChat ?? blankChat(model)}
+              modelInfo={selectedModel}
+              onModelChanged={() => void live.refresh(true)}
               studioReady={studio.signedIn}
               onSend={(text) => void sendMessage(selected.key, selected.agent.id, runtime, text)}
               onDraft={(text) => patch(selected.key, (c) => ({ ...c, draft: text }))}
@@ -218,10 +231,12 @@ export function App() {
   );
 }
 
-function Chat({ agent, runtime, chat, studioReady, onSend, onDraft, onStop, onNew }: {
+function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, onSend, onDraft, onStop, onNew }: {
   agent: AgentInfo;
   runtime: Runtime;
   chat: ChatState;
+  modelInfo?: ModelInfo;
+  onModelChanged: () => void;
   studioReady: boolean;
   onSend: (text: string) => void;
   onDraft: (text: string) => void;
@@ -254,6 +269,7 @@ function Chat({ agent, runtime, chat, studioReady, onSend, onDraft, onStop, onNe
             ? <span className="chip" title={runtime === "foundry" ? "Agent in your Foundry project" : "Published agent in your Power Platform environment"}>{deployment.ref}</span>
             : agent.tools.map((t) => <span key={t.name} className="chip" title={t.description}>{t.name}</span>)}
         </div>
+        {modelInfo && <ModelPanel info={modelInfo} onChanged={onModelChanged} />}
       </div>
       <div className="messages">
         {studioUnavailable

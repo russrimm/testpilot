@@ -70,6 +70,11 @@ credits, data-source health probes and recent turns for every agent on both runt
 `npm run mcp:http` and Dockerfile), with bearer-key auth. Use them from VS Code, any Copilot SDK agent or Copilot Studio.
 See [docs/mcp.md](docs/mcp.md); verify with `npm run mcp:test`.
 
+**Models:** every card shows which AI model that agent uses (read live from each platform, labeled configured or
+confirmed), with warnings for a retiring model (GPT-5 Chat on the Standard agents retires 2026-11-12) and for agents whose
+model differs from their siblings. The Copilot SDK model is chosen per chat; the Standard, GitHub-harness and Foundry agents can
+be changed from the app after a review step. See [docs/models.md](docs/models.md).
+
 ## Run
 
 Prerequisites: Node `^20.19` or `>=22.12`, and an authenticated GitHub Copilot environment

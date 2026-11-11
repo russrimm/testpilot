@@ -48,6 +48,12 @@ Gotchas for parity:
 Reproduce with `npm run compare -- --runs 3` (writes [compare-results.md](compare-results.md) and
 [compare-results.json](compare-results.json) with every run's verdict and note). Questions are fixed in `server/compare.ts`.
 
+**Which models these results used** (read live; see [models.md](models.md)): Copilot SDK agents ran the Copilot default (not
+pinned); Standard agents ran GPT-5 Chat (retiring 2026-11-12); Foundry agents ran gpt-5.4-mini (confirmed by the service in each
+response); the Microsoft Copilot Harness agents ran Claude Sonnet 4.6, **except Seismicity, which ran Claude Sonnet 5.5**. So the
+Seismicity GitHub-harness row is not like for like with its siblings, and the platform comparison is partly a model comparison.
+Copilot Studio does not report the answering model, so the Studio rows are the configured model, not a confirmed one.
+
 | Agent | Platform | Accuracy | Median time | Median cost per turn (basis) |
 |---|---|---|---|---|
 | Seismicity | Copilot SDK | 3 of 3 correct | 7.5 s | $0.027 (measured) |
@@ -113,7 +119,7 @@ Every cost figure in the app carries one of four labels.
 | Platform | What the service reports per turn | Label | How the dollar figure is made |
 |---|---|---|---|
 | Copilot SDK | AI credits | **Measured** | credits x $0.01 |
-| Foundry | Input, cached-input and output tokens | **Calculated** | tokens x gpt-5.4-mini Global Standard list price in eastus: $0.75 in, $0.07 cached in, $4.50 out per 1M tokens (Azure Retail Prices API, retrieved 2026-11-10) |
+| Foundry | Input, cached-input and output tokens | **Calculated** | tokens x the serving model's Global Standard list price in eastus (gpt-5.4-mini: $0.75 in, $0.075 cached in, $4.50 out per 1M tokens; Azure Retail Prices API, retrieved 2026-11-11, which also corrected an earlier $0.07 cached figure). Other models show **unknown** until a price is confirmed |
 | Standard Harness | Nothing (checked: the activity stream has only typing, message and plan events) | **Estimated** | published rate card: 2 Copilot Credits per generative answer x $0.01 (pay-as-you-go) |
 | Microsoft Copilot Harness | Nothing | **Unknown** | usage-based Copilot Credits, per-turn rate not verified; the Power Platform admin center is the only place the real charge appears |
 

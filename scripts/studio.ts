@@ -3,7 +3,7 @@
 //   npx tsx scripts/studio.ts --deploy             -> generate, then pack + import solution + publish
 //   npx tsx scripts/studio.ts --deploy --only github-triage
 //   npx tsx scripts/studio.ts --delete             -> delete the deployed agents and their solutions
-import { execFileSync } from "node:child_process";
+import { pacSync as pac } from "../server/pac.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { agents } from "../server/agents.js";
@@ -17,7 +17,7 @@ const args = process.argv.slice(2);
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",") : null;
 const selected = agents.filter((a) => a.studio !== false && (!only || only.includes(a.id)));
 
-const pac = (...a: string[]) => execFileSync("pac", a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+
 
 function instructions(id: string): string {
   return studioInstructionsFor(agents.find((a) => a.id === id)!);

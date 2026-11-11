@@ -4,6 +4,10 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HARNESS_MODEL, harnessAgents, harnessInstructionsFor } from "../server/harness.js";
+import { readConfig } from "../server/models.js";
+
+// A model chosen in the app (config/models.json) wins over the default, so a redeploy does not revert it.
+const chosen = readConfig().foundry ?? {};
 
 const indent = (text: string, n: number) => text.split("\n").map((l) => (l ? " ".repeat(n) + l : l)).join("\n");
 
@@ -16,7 +20,7 @@ const service = (h: (typeof harnessAgents)[number]) => {
     kind: prompt
     name: ${h.name}
     project: .
-    model: ${HARNESS_MODEL}
+    model: ${chosen[h.sourceId] ?? HARNESS_MODEL}
     harness:
       type: microsoft_copilot_preview
     instructions: |-

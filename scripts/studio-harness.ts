@@ -7,7 +7,7 @@
 //                                                   agent gets the MCP tool (copying the connection of new_BropilotGHSeismicity, which was
 //                                                   created once in the Studio UI), maker credentials and tool-first instructions.
 // Workspaces live in copilot-studio-harness/<agent>/ (the .mcs/ folder is git-ignored by pac and must never be printed).
-import { execFileSync } from "node:child_process";
+import { pacSync as pac } from "../server/pac.js";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgent } from "../server/agents.js";
@@ -28,7 +28,7 @@ const selected = studioGhAgents.filter((a) => !only || only.includes(a.sourceId)
 const mcp = !args.includes("--no-mcp");
 if (!ENVIRONMENT) throw new Error("Set STUDIO_ENVIRONMENT_ID (run with tsx --env-file=.env).");
 
-const pac = (...a: string[]) => execFileSync("pac", a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+
 const q = (s: string) => JSON.stringify(s);
 
 /** Public-website knowledge allows at most two path segments after the host. */

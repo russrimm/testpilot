@@ -2,30 +2,7 @@
 // MCP tool, but an agent's tool is only a component plus a connection reference. A connection reference is created here,
 // bound to the connection that already exists (made once in the Studio UI), and the tool component is then pushed with pac.
 // Never print access tokens or connection values.
-import { execFileSync } from "node:child_process";
-
-const exec = (cmd: string, args: string[]) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell: process.platform === "win32" });
-
-let cached: { org: string; token: string } | undefined;
-function session() {
-  if (cached) return cached;
-  const who = exec("pac", ["org", "who"]);
-  const org = /Org URL:\s*(https:\/\/\S+?)\/?\s*$/m.exec(who)?.[1];
-  if (!org) throw new Error("Could not read the environment URL from `pac org who`; select an environment with `pac auth` first.");
-  const token = exec("az", ["account", "get-access-token", "--resource", org, "--query", "accessToken", "-o", "tsv"]).trim();
-  cached = { org, token };
-  return cached;
-}
-
-async function dv<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
-  const { org, token } = session();
-  const res = await fetch(`${org}/api/data/v9.2/${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json", ...(init.headers ?? {}) },
-  });
-  if (!res.ok) throw new Error(`Dataverse ${init.method ?? "GET"} ${path.split("?")[0]} failed: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
-  return (res.status === 204 ? undefined : await res.json()) as T;
-}
+import { dv } from "../server/dataverse.js";
 
 export interface ConnectionRef {
   connectionreferenceid: string;

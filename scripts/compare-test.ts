@@ -18,10 +18,19 @@ const tests: [string, () => void][] = [
   ["Foundry cost is calculated from tokens and the list price", () => {
     const c = costFor("foundry", { ...zero, inputTokens: 10_221, cacheReadTokens: 17_408, outputTokens: 984 });
     assert.equal(c.basis, "calculated");
-    const expected = (10_221 * PRICES.foundry.inputPerM + 17_408 * PRICES.foundry.cachedInputPerM + 984 * PRICES.foundry.outputPerM) / 1e6;
+    const p = PRICES.foundryModels["gpt-5.4-mini"];
+    const expected = (10_221 * p.inputPerM + 17_408 * p.cachedInputPerM + 984 * p.outputPerM) / 1e6;
     assert.equal(c.usd, Math.round(expected * 1e4) / 1e4);
-    assert.equal(c.usd, 0.0133);
+    assert.equal(c.usd, 0.0134);
     assert.match(c.units, /27,629 in \(17,408 cached\) \/ 984 out/);
+  }],
+  ["Foundry cost follows the serving model: dated names match, models without a confirmed price show no dollars", () => {
+    const u = { ...zero, inputTokens: 1000, outputTokens: 100 };
+    assert.equal(costFor("foundry", u, { model: "gpt-5.4-mini-2026-03-17" }).usd, costFor("foundry", u).usd);
+    const other = costFor("foundry", u, { model: "gpt-6-luna" });
+    assert.equal(other.usd, null);
+    assert.equal(other.basis, "unknown");
+    assert.match(other.detail, /gpt-6-luna/);
   }],
   ["Foundry with no usage reports unknown, not zero", () => {
     assert.equal(costFor("foundry", zero).usd, null);

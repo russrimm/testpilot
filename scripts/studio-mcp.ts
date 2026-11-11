@@ -4,7 +4,7 @@
 // caller to "Connect your account", which API callers cannot do), pushes and publishes.
 //   npx tsx --env-file=.env scripts/studio-mcp.ts --only seismicity-monitor
 //   npx tsx --env-file=.env scripts/studio-mcp.ts --only seismicity-monitor --no-publish
-import { execFileSync } from "node:child_process";
+import { pacSync as pac } from "../server/pac.js";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +22,7 @@ const args = process.argv.slice(2);
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",") : null;
 if (!only) throw new Error("Pass --only <agent ids> (comma separated): only agents that have the MCP tool attached may use these instructions.");
 
-const pac = (...a: string[]) => execFileSync("pac", a, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+
 const last = (out: string, n = 1) => out.trim().split("\n").slice(-n).join("\n");
 
 for (const id of only) {

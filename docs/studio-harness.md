@@ -40,7 +40,8 @@ make.powerapps.com. All six are published.
   agents use. `npm run studio:gh` attaches it by copying the connection of `new_BropilotGHSeismicity`, which was created once
   in the Studio UI (`--no-mcp` skips it). See [mcp.md](mcp.md) and the API parity table in
   [platform-comparison.md](platform-comparison.md#same-apis-on-every-platform).
-- **Model:** the service default (`Sonnet46` in the scaffold).
+- **Model:** the scaffold's `Sonnet46` (Claude Sonnet 4.6) on five agents; Seismicity was switched to Claude Sonnet 5.5 in the
+  Studio picker. The app shows each agent's live model and can change it, see [models.md](models.md).
 - No topics (the modern model has none), no skills.
 
 ## Create, update, republish

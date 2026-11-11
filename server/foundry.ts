@@ -6,22 +6,27 @@ import type { TurnRecorder } from "./telemetry.js";
 
 const AZD_ROOT = join(import.meta.dirname, "..", "foundry-harness", ".azure");
 
-/** The Foundry project endpoint: FOUNDRY_PROJECT_ENDPOINT, else the one in the azd environment under foundry-harness/. */
-export function projectEndpoint(): string | undefined {
-  if (process.env.FOUNDRY_PROJECT_ENDPOINT) return process.env.FOUNDRY_PROJECT_ENDPOINT.replace(/\/$/, "");
+/** A value from the azd environment under foundry-harness/ (for example AZURE_RESOURCE_GROUP), or undefined. */
+export function azdEnvValue(key: string): string | undefined {
   try {
     const cfg = JSON.parse(readFileSync(join(AZD_ROOT, "config.json"), "utf8")) as { defaultEnvironment?: string };
     const env = readFileSync(join(AZD_ROOT, cfg.defaultEnvironment ?? "", ".env"), "utf8");
-    return /^FOUNDRY_PROJECT_ENDPOINT="?([^"\r\n]+)"?/m.exec(env)?.[1];
+    return new RegExp(`^${key}="?([^"\\r\\n]+)"?`, "m").exec(env)?.[1];
   } catch {
     return undefined;
   }
 }
 
+/** The Foundry project endpoint: FOUNDRY_PROJECT_ENDPOINT, else the one in the azd environment under foundry-harness/. */
+export function projectEndpoint(): string | undefined {
+  if (process.env.FOUNDRY_PROJECT_ENDPOINT) return process.env.FOUNDRY_PROJECT_ENDPOINT.replace(/\/$/, "");
+  return azdEnvValue("FOUNDRY_PROJECT_ENDPOINT");
+}
+
 let cachedToken: { value: string; at: number } | undefined;
 
 /** An Entra token for Foundry from the signed-in Azure CLI (the same sign-in azd uses). Cached for 30 minutes. */
-async function foundryToken(): Promise<string> {
+export async function foundryToken(): Promise<string> {
   if (cachedToken && Date.now() - cachedToken.at < 30 * 60_000) return cachedToken.value;
   const value = await new Promise<string>((resolve, reject) => {
     exec("az account get-access-token --resource https://ai.azure.com --query accessToken -o tsv", { timeout: 60_000 }, (err, out, errOut) => {
@@ -45,6 +50,8 @@ interface OutputItem {
 
 interface ResponseBody {
   status?: string;
+  /** The model deployment that served the response. */
+  model?: string;
   error?: { message?: string } | null;
   incomplete_details?: { reason?: string } | null;
   output?: OutputItem[];
@@ -66,7 +73,7 @@ export class FoundryRuntime {
     return { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Foundry-Features": "MicrosoftCopilot=V1Preview" };
   }
 
-  async chat(conversationId: string, agentName: string, message: string, emit: (e: StreamEvent) => void, signal: AbortSignal, rec?: TurnRecorder) {
+  async chat(conversationId: string, agentName: string, message: string, emit: (e: StreamEvent) => void, signal: AbortSignal, rec?: TurnRecorder): Promise<{ model?: string }> {
     const project = projectEndpoint();
     if (!project) throw new Error("The Foundry project is not set up on this machine. Run azd provision and azd deploy in foundry-harness/ (see docs/harness.md), or set FOUNDRY_PROJECT_ENDPOINT.");
     const token = await foundryToken();
@@ -119,6 +126,7 @@ export class FoundryRuntime {
     }
     emit({ type: "delta", text: answer });
     emit({ type: "done" });
+    return { model: body.model };
   }
 
   reset(conversationId: string) {
