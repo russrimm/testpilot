@@ -52,9 +52,9 @@ await Promise.all(
         if (missing.length) problems.push(`missing ${missing.join(", ")}`);
         if (!web) problems.push("no web search");
         if (want.code && !code) problems.push("no code execution");
-        // Extra typed tools are a known limit on the GitHub harness (its MCP tool cannot be limited from code); on Standard they are a failure.
+        // Extra typed tools are a failure on both platforms now: the GitHub harness is scoped by agent key.
         const notes: string[] = [];
-        if (extra.length) (runtime === "studio" ? problems : notes).push(`${extra.length} extra typed tools`);
+        if (extra.length) problems.push(`${extra.length} extra typed tools`);
         if (!want.code && code) notes.push(runtime === "studio-gh" ? "has bash (built in, cannot be turned off)" : "code interpreter is on but Foundry has no shell");
         rows.push({ agent: a.id, platform, ok: problems.length === 0, detail: [...problems, ...notes].join("; ") || `${typed.length} typed tools, web${want.code ? ", code" : ""}` });
       } catch (e) {

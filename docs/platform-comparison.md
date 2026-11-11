@@ -40,17 +40,26 @@ has no tool-inventory API):
 | Copilot SDK | its own tools only (`availableTools: custom:*`, no built-ins) | none | none |
 | Microsoft Foundry | none (calls the APIs itself) | `web` | `shell` on 5 of 6 agents (not Field Weather) |
 | **Standard** (Studio) | **exactly its own**, the MCP tool limited to them (`UseSpecificTools`) | `UniversalSearchTool` | `CodeTool`, switched on only where Foundry has a shell |
-| **GitHub harness** (Studio) | its own, plus the other 11 to 14 (MCP tool not yet limited, see below) | `web_search`, `browse` | `bash`, built in on every agent (cannot be turned off) |
+| **GitHub harness** (Studio) | Seismicity: exactly its own (toggles set in the Studio UI); the other five: its own plus 11 to 14 others, until their toggles are set (see below). Calls outside its own tools are refused by the server | `web_search`, `browse` | `bash`, built in on every agent (cannot be turned off) |
 
 Before this check every Studio agent saw all 16 typed tools, and the Standard agents had no code execution. The Standard agents
-are now scoped to exactly their SDK tools. The GitHub harness could not be scoped the same way: the `tools: UseSpecificTools`
-key that works on Standard is stored but ignored at run time, Microsoft publishes no schema for that component, and turning
-tools off with the per-tool toggles in the Copilot Studio UI (tested on Seismicity, 2026-11-11) rewrote the component without
-writing any tool selection, and the agent still listed all 16. So those agents still see the other agents' typed tools; their
-instructions name each agent's own tools. A per-agent API key on the MCP server (each GitHub-harness agent's connection
-presenting a different key, the server returning only that agent's tools) would scope them without any Studio feature, but is
-not built.
+are now scoped to exactly their SDK tools, and the MCP server also enforces scope: each GitHub-harness agent's connection
+carries an **agent-scoped key** (`agentKey` in `server/mcp.ts`, an HMAC of the agent id under the master key), which the server
+accepts only for that agent's tools. `npm run studio:connections` creates the six connections through the Power Apps API and
+publishes the agents. This is enforcement, not a tool list: it does **not** change which tools the GitHub-harness agent lists.
 
+What decides the GitHub-harness tool list, found by experiment on 2026-11-11:
+
+- The `tools: UseSpecificTools` key that works on Standard is stored on the GitHub-harness component but ignored.
+- The connection key does not decide it. Seismicity listed only its 2 typed tools whether its connection carried the master key
+  or its agent key; Zero-Day listed all 16 with an agent key.
+- **The per-tool toggles in the Copilot Studio UI do decide it.** Turning off every tool but two on Seismicity (then
+  republishing, which can take a few minutes to show) left only those two. Studio stores the toggles somewhere `pac` does not
+  sync: the component YAML, the bot record, its connection reference and its other components were all unchanged.
+
+So Seismicity on the GitHub harness is scoped exactly; the other five still list all 16 and need the toggles set by hand in
+Copilot Studio (Build, Tools, the MCP tool, turn off the tools that are not the agent's own). Their instructions name each
+agent's own tools, and an out-of-scope call is refused by the server.
 Spot check on 2026-11-10, same question, same minute: the top three NYISO zones were LONGIL $55.95, NPX $34.44 and
 N.Y.C. $29.14 per MWh (with the same congestion values) on the Foundry, GitHub harness and Standard agents.
 

@@ -1,5 +1,5 @@
 mcs.metadata:
-  componentName: Bropilot data tools
+  componentName: Bropilot data tools (Zero-Day)
 kind: McpTool
 authMode: Maker
 connectionReference: new_BropilotGHZeroDay.cr.shared_new-5fbropilo.11a52273be6548caa15b45fd2f47cfa4

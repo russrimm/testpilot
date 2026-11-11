@@ -63,6 +63,11 @@ empty result.
   send), and the `Bearer` prefix is optional. The comparison is constant-time and HTTP 401 is returned otherwise. A rejected request
   logs only the header names it carried, never their values.
   Always set it before the endpoint is reachable from another machine.
+- **Agent-scoped keys.** Besides the master key (all tools), the server accepts one derived key per specialist
+  (`agentKey(MCP_API_KEY, agentId)`, an HMAC), which lists and serves only that agent's tools; any other tool call is refused as
+  unknown. Nothing extra is stored, and rotating the master key rotates them all. `npm run studio:connections` puts each
+  GitHub-harness agent's key in its own Copilot Studio connection. Every request is logged with its scope (`master` or the agent
+  id), never the key.
 - `npm run mcp:http` **refuses to start** on any non-loopback `HOST` without a key.
 - Generate a key with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` and keep it out of git
   (`.env` is ignored).

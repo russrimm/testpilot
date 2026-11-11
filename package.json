@@ -22,6 +22,7 @@
     "studio:gh": "tsx --env-file-if-exists=.env scripts/studio-harness.ts",
     "studio:mcp": "tsx --env-file-if-exists=.env scripts/studio-mcp.ts",
     "studio:tools": "tsx scripts/studio-tools-check.ts",
+    "studio:connections": "tsx --env-file-if-exists=.env scripts/studio-connections.ts",
     "cost": "tsx scripts/cost.ts",
     "compare": "tsx scripts/compare.ts",
     "studio:generate": "tsx scripts/studio.ts",
