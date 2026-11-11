@@ -241,7 +241,8 @@ export async function readModels(sdkModels: { id: string; name: string }[], forc
     if (common && counts.size > 1) for (const i of group) if (i.current !== common) i.differs = `The other ${runtime === "studio" ? "Standard" : runtime === "studio-gh" ? "GitHub harness" : "Foundry"} agents use ${friendlyName(runtime, common)}, so comparisons across agents are not like for like.`;
   }
 
-  cache = { at: Date.now(), value: infos };
+  // A read that hit an error is not cached, so the next request retries instead of repeating the failure.
+  if (!infos.some((i) => i.error)) cache = { at: Date.now(), value: infos };
   return infos;
 }
 

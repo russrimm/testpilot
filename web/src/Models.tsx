@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RUNTIME_LABEL, sseJson, type Runtime } from "./api";
 import type { ModelInfo, ModelOption, SetResult } from "../../server/models";
 
@@ -24,6 +24,21 @@ export function useLiveModels() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  // Retry a failed read every 15 seconds (up to 8 times) so a transient error, such as a restart, heals without a page reload.
+  const failed = !!error || models.some((m) => m.error);
+  const retries = useRef(0);
+  useEffect(() => {
+    if (!failed) {
+      retries.current = 0;
+      return;
+    }
+    if (loading || retries.current >= 8) return;
+    const id = setTimeout(() => {
+      retries.current += 1;
+      void refresh(true);
+    }, 15_000);
+    return () => clearTimeout(id);
+  }, [failed, loading, models, error, refresh]);
   return { models, loading, error, refresh };
 }
 
