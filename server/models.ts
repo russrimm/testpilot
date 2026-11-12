@@ -1,5 +1,5 @@
 import { exec } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -316,23 +316,44 @@ async function setFoundry(sourceId: string, name: string, model: string, log: (l
 }
 
 async function setGh(schema: string, model: string, log: (l: string) => void): Promise<SetResult> {
-  const entry = studioGhAgents.find((g) => g.schema === schema);
-  if (!entry) throw new Error("Unknown GitHub harness agent.");
-  const dir = join(ROOT, "copilot-studio-harness", entry.dir);
-  if (!existsSync(join(dir, "settings.mcs.yml"))) throw new Error(`The local workspace ${entry.dir} is missing; run npm run studio:gh first.`);
-  log("Pulling the agent's current settings...");
-  await pacAsync(["copilot", "pull", "--project-dir", dir]);
-  const path = join(dir, "settings.mcs.yml");
-  writeFileSync(path, setSeries(readFileSync(path, "utf8"), model));
-  log("Pushing the change...");
-  await pacAsync(["copilot", "push", "--project-dir", dir]);
-  log("Publishing...");
-  await pacAsync(["copilot", "publish", "--bot", schema]);
-  log("Reading the agent back...");
-  const rows = await dv<{ value: { configuration: string }[] }>(`bots?$select=configuration&$filter=schemaname eq '${schema}'`);
-  const after = /"series"\s*:\s*"([^"]+)"/.exec(String(rows.value[0]?.configuration))?.[1];
-  if (after !== model) throw new Error(`The agent still reports ${after ?? "no model"} after the change.`);
-  return { current: model, currentName: friendlyName("studio-gh", model), note: "Copilot Studio does not validate model identifiers and does not report the model that answers. Confirm the model in the agent's settings in Copilot Studio." };
+  if (!studioGhAgents.some((g) => g.schema === schema)) throw new Error("Unknown GitHub harness agent.");
+  return changeGhSeries(schema, model, log, {
+    pac: pacAsync,
+    readSeries: async (s) => {
+      const rows = await dv<{ value: { configuration: string }[] }>(`bots?$select=configuration&$filter=schemaname eq '${s}'`);
+      return /"series"\s*:\s*"([^"]+)"/.exec(String(rows.value[0]?.configuration))?.[1];
+    },
+  });
+}
+
+export interface GhChangeIo {
+  pac: (args: string[]) => Promise<string>;
+  readSeries: (schema: string) => Promise<string | undefined>;
+}
+
+/**
+ * pac keeps its sync state in a self-ignored .mcs folder, so the committed workspace cannot be pulled in a fresh checkout.
+ * A temporary clone always has it and carries the live agent, as for the Standard agents.
+ */
+export async function changeGhSeries(schema: string, model: string, log: (l: string) => void, io: GhChangeIo): Promise<SetResult> {
+  const work = mkdtempSync(join(tmpdir(), "tp-model-"));
+  try {
+    log("Cloning the agent...");
+    await io.pac(["copilot", "clone", "--bot", schema, "--output-dir", work]);
+    const dir = join(work, readdirSync(work)[0]);
+    const path = join(dir, "settings.mcs.yml");
+    writeFileSync(path, setSeries(readFileSync(path, "utf8"), model));
+    log("Pushing the change...");
+    await io.pac(["copilot", "push", "--project-dir", dir]);
+    log("Publishing...");
+    await io.pac(["copilot", "publish", "--bot", schema]);
+    log("Reading the agent back...");
+    const after = await io.readSeries(schema);
+    if (after !== model) throw new Error(`The agent still reports ${after ?? "no model"} after the change.`);
+    return { current: model, currentName: friendlyName("studio-gh", model), note: "Copilot Studio does not validate model identifiers and does not report the model that answers. Confirm the model in the agent's settings in Copilot Studio." };
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
 }
 
 async function setStandard(schema: string, model: string, provider: string | undefined, log: (l: string) => void): Promise<SetResult> {

@@ -32,7 +32,7 @@ progress, then reads the agent back and only reports success if the stored value
 | Platform | What happens | Time |
 |---|---|---|
 | Standard | Clones the agent, edits the model hint, pushes, publishes | about 1 to 2 minutes |
-| Microsoft Copilot Harness | Pulls the workspace, edits `series`, pushes, publishes | about 1 to 2 minutes |
+| Microsoft Copilot Harness | Clones the agent, edits `series`, pushes, publishes | about 1 to 2 minutes |
 | Foundry | Creates the model deployment if needed (Global Standard, 300K tokens per minute, billed per use), then creates a new agent version with the new model | under a minute, longer if a deployment is created |
 
 The change affects the live agent for everyone who uses it. One cloud change runs at a time.
