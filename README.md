@@ -88,6 +88,15 @@ npm start          # http://127.0.0.1:3001
 
 Development with hot reload (UI on http://localhost:5173, API on 3001): `npm run dev`
 
+**New worktrees:** `npm run dev` and `npm start` automatically run `npm run setup` first, using plain Node so it
+works before dependencies are installed. Setup runs `npm ci` if a declared dependency is missing, then restores
+missing `.env`, `.msal-cache.json` and the selected Foundry azd environment (`foundry-harness/.azure/config.json`
+and its environment's `.env`) from the main Git checkout. Existing worktree files are never overwritten.
+These files remain gitignored; no credentials are printed or committed, and no cloud resources are provisioned.
+Configure the main checkout once using `.env.example` and [docs/harness.md](docs/harness.md). If no saved configuration
+exists, setup reports it; SDK-only use can still start. Studio sign-in may need renewal when the cached session expires.
+Run `npm run setup` explicitly before other commands, such as a first `npm run build` in a fresh worktree.
+
 Checks: `npm run lint`, `npm run typecheck`, `npm run smoke` (server running; chats with all 7 agents and fails if a live
 tool wasn't called or returned an error), and `npm run audit` (static mock-data scan plus every tool's real HTTP
 requests and independent agreement checks, see [docs/proof.md](docs/proof.md)).
