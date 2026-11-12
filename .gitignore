@@ -3,6 +3,7 @@ web/dist/
 copilot-studio/dist/
 .env
 .msal-cache.json
+.azure/
 # Monitoring history (turns, upstream calls) is local runtime data
 data/
 

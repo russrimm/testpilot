@@ -1,7 +1,7 @@
 // Unit tests for tool scoping: the expected tool set per agent and the YAML edits that apply it to Copilot Studio agents.
 import assert from "node:assert/strict";
 import { specialists } from "../server/agents.js";
-import { expectedTools, scopeStandardMcp, scopedNames, setCodeInterpreter } from "../server/studioTools.js";
+import { expectedTools, scopeHarnessMcp, scopeStandardMcp, scopedNames, setCodeInterpreter } from "../server/studioTools.js";
 
 const standard = [
   "mcs.metadata:",
@@ -38,6 +38,19 @@ const tests: [string, () => void][] = [
     assert.match(out, /connectionProperties:\n {4}mode: Maker/);
   }],
   ["Standard: refuses a file with no MCP operation", () => assert.throws(() => scopeStandardMcp("kind: TaskDialog\n", ["a"]), /No MCP/)],
+  ["GitHub harness: scopes an unfiltered tool catalog and is idempotent", () => {
+    const yaml = "kind: McpTool\r\nauthMode: Maker\r\nconnectionReference: existing\r\noperationId: InvokeServer\r\n";
+    const out = scopeHarnessMcp(yaml, ["get_epss", "get_cisa_kev"]);
+    assert.match(out, /operationId: InvokeServer\r\nallowedTools:\r\n {2}- get_epss\r\n {2}- get_cisa_kev/);
+    assert.match(out, /connectionReference: existing/);
+    assert.equal(scopeHarnessMcp(out, ["get_epss", "get_cisa_kev"]), out);
+  }],
+  ["GitHub harness: replaces stale allowed tools without changing later properties", () => {
+    const out = scopeHarnessMcp("kind: McpTool\noperationId: InvokeServer\nallowedTools:\n  - list_issues\nother: preserved\n", ["get_epss"]);
+    assert.match(out, /allowedTools:\n {2}- get_epss\nother: preserved/);
+    assert.doesNotMatch(out, /list_issues/);
+    assert.throws(() => scopeHarnessMcp("kind: TaskDialog\n", ["get_epss"]), /No McpTool/);
+  }],
   ["code interpreter: updates an existing flag, adds to an existing block, or creates the block", () => {
     assert.match(setCodeInterpreter("gptCapabilities:\n  webBrowsing: true\n  codeInterpreter: false\naISettings:\n  x: 1\n", true), /codeInterpreter: true\naISettings/);
     assert.match(setCodeInterpreter("gptCapabilities:\n  webBrowsing: true\n", true), /gptCapabilities:\n {2}codeInterpreter: true\n {2}webBrowsing: true/);

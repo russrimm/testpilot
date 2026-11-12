@@ -96,22 +96,76 @@ It checks the tool list against the agents, a live call against the tool called 
 count, auth (401/403, key accepted, refusing to bind 0.0.0.0 without a key), stdio, a real Copilot SDK agent that only
 has MCP tools, and the monitoring counters.
 
-## Connecting Copilot Studio (tested; hosting is not automated)
+## Permanent hosting on Azure Container Apps
 
-Copilot Studio can only call a **public HTTPS** MCP endpoint, so the server has to be hosted first. This repo does not
-deploy anything for you, because that creates a billable, internet-facing resource. All twelve Studio agents (six Standard,
+Current service: **https://ca-testpilot-mcp.ambitiouscliff-75855eaa.eastus.azurecontainerapps.io/mcp**
+in resource group `rg-testpilot-mcp`, East US. All three Studio connectors use
+this address.
+
+The Studio agents share one MCP service; they do not need a separate deployment
+per agent. The SDK and Foundry agents call their data sources directly and do
+not depend on this service.
+
+`infra/main.bicep` provisions a dedicated resource group, Basic private container
+registry, consumption Container Apps environment, and an MCP-only Container App.
+The app uses managed identity with registry-scoped `AcrPull`, HTTPS-only ingress,
+health probes, and a secret-backed `MCP_API_KEY`. It scales from zero to two
+replicas. Scale-to-zero can add cold-start latency; the registry still has a
+standing charge, and compute, requests, builds, and networking can incur charges.
+
+To redeploy, sign in with Azure CLI and select the intended subscription.
+Reuse the existing master key so existing Studio connections and derived
+agent-scoped keys keep working. In PowerShell, with the key already in `.env`:
+
+```powershell
+$env:MCP_API_KEY = node --env-file=.env -p 'process.env.MCP_API_KEY'
+.\scripts\deploy-mcp.ps1 -Subscription <subscription-id>
+Remove-Item Env:\MCP_API_KEY
+```
+
+The script builds remotely in ACR (Docker is not required locally), deploys the
+real image only after building it, checks the registry role assignment, and
+verifies `/healthz`. Local configuration, sign-in caches, and Foundry deployment
+state are excluded from the build context.
+
+Check the emitted endpoint, including missing/invalid-key rejection, all agent
+tool restrictions, and a live CISA data call:
+
+```powershell
+npm run mcp:check -- https://<container-app-host>/mcp
+```
+
+To migrate the three existing TestPilot/Bropilot custom connectors and republish
+all twelve Studio agents:
+
+```powershell
+npm run studio:mcp:endpoint -- https://<container-app-host>/mcp
+```
+
+This preserves existing connections, API keys, tool schemas, agent instructions,
+and models. It also refreshes each GitHub-harness agent's `allowedTools` catalog
+from the same tool definitions used by its SDK agent, so a cached full catalog
+does not advertise tools outside that specialist's scope.
+Original connector definitions are backed up under the ignored
+`.azure/mcp-connector-backups/` directory, and the checked-in GitHub-harness
+connector snapshots are updated to prevent a later push from restoring a tunnel
+address. No local MCP server or dev tunnel is needed after migration.
+
+## Connecting Copilot Studio to a new MCP connector
+
+Copilot Studio can only call a **public HTTPS** MCP endpoint, so the server has to be hosted first. Deployment is explicit
+because it creates a billable, internet-facing resource. All twelve Studio agents (six Standard,
 six GitHub harness) were connected this way and answered 36 of 36 benchmark questions correctly (see
 [platform-comparison.md](platform-comparison.md#giving-the-studio-agents-real-tools-mcp)). The steps:
 
 1. **Host it.** Either of these:
-   - *Azure Container Apps* (scale to zero keeps an idle server at about $0 on the consumption plan; check current
+   - *Azure Container Apps* (scale to zero reduces idle compute costs; registry and other charges still apply; check current
      [pricing](https://azure.microsoft.com/pricing/details/container-apps/)):
      ```bash
-     az containerapp up --name testpilot-mcp --resource-group <rg> --location <region> --source . \
-       --ingress external --target-port 3002 --env-vars MCP_API_KEY=<key>
-     az containerapp update --name testpilot-mcp --resource-group <rg> --min-replicas 0 --max-replicas 2
+     # Use the deployment script above with MCP_API_KEY loaded in the environment.
+     pwsh -File scripts\deploy-mcp.ps1 -Subscription <subscription-id>
      ```
-     Prefer `--secrets` plus `secretref:` for the key in anything beyond a demo.
+     The deployment script uses a Container Apps secret, not a plaintext environment value.
    - *A dev tunnel for a quick, temporary demo:* `npm run mcp:http`, then `devtunnel host -p 3002 --allow-anonymous`.
      Stop it afterward; the tunnel is public while it runs.
 2. **Add it to a Studio agent.** Agent, then **Tools**, **Add a tool**, **New tool**, **Model Context Protocol**. Enter

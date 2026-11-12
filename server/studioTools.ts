@@ -58,6 +58,21 @@ export function scopeStandardMcp(yaml: string, names: string[]): string {
   return lines.join(eol(yaml));
 }
 
+/** GitHub-harness agents cache the tool catalog; allowedTools also limits the tools advertised to the model. */
+export function scopeHarnessMcp(yaml: string, names: string[]): string {
+  if (!/^kind:\s*McpTool\s*$/m.test(yaml)) throw new Error("No McpTool found.");
+  const lines = yaml.split(/\r?\n/);
+  const at = lines.findIndex((l) => /^allowedTools:/.test(l));
+  const block = ["allowedTools:", ...names.map((n) => `  - ${n}`)];
+  if (at >= 0) lines.splice(at, blockEnd(lines, at, 0) - at, ...block);
+  else {
+    const op = lines.findIndex((l) => /^operationId:/.test(l));
+    if (op < 0) throw new Error("No MCP operationId found.");
+    lines.splice(op + 1, 0, ...block);
+  }
+  return lines.join(eol(yaml));
+}
+
 /** The MCP tool names a scoped component lists, or null when it uses every tool. */
 export function scopedNames(yaml: string): string[] | null {
   const m = /kind:\s*UseSpecificTools\s*\r?\n\s*tools:\s*\r?\n((?:\s*-\s*\S+\s*\r?\n?)+)/.exec(yaml);

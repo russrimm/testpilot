@@ -127,14 +127,14 @@ npm run studio:delete                                        # remove the agents
 ```
 
 How the Studio versions get live data: Studio agents can't call this app's TypeScript tools directly, so they call them
-through the MCP server ([docs/mcp.md](docs/mcp.md)), which must be hosted on a public HTTPS endpoint (a temporary dev
-tunnel, in the current setup). All 12 Studio agents have it attached, and 36 of 36 benchmark answers were correct
+through the MCP server ([docs/mcp.md](docs/mcp.md)), which must be hosted on a public HTTPS endpoint.
+The permanent Container Apps deployment replaces the earlier temporary dev tunnel. All 12 Studio agents have it attached, and 36 of 36 benchmark answers were correct
 ([results](docs/platform-comparison.md#giving-the-studio-agents-real-tools-mcp)). Without it they only had Studio's
 built-in web search over the sources in `studioSources` (`server/agents.ts`), which was less precise: a test question to
 the Studio seismicity agent returned 38 events where USGS's count was 158.
 `npm run studio:mcp -- --only <ids>` (Standard agents) and `npm run studio:gh` (GitHub harness agents) attach the tool,
-switch it to maker credentials and write the tool-first instructions. If the tunnel or MCP server is down, the Studio
-agents lose their tools.
+switch it to maker credentials and write the tool-first instructions. If the hosted MCP service is down, the Studio
+agents lose their tools; the local app and dev tunnels no longer need to stay running.
 
 Notes:
 - Copilot Studio parses `{...}` in instructions as Power Fx; the generator fails fast if any appear. Instructions are

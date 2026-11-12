@@ -139,8 +139,9 @@ Things that went wrong on the way, so you do not repeat them:
   kind got it in the Studio UI. The rest were done from the command line: a tool is a component plus a connection
   reference, so the scripts create the reference through the Dataverse API, bound to the existing connection, and push the
   component. `npm run studio:gh` (GitHub harness, default) and `npm run studio:mcp -- --only <ids>` (Standard) do this.
-- **The tunnel is the single point of failure.** If the dev tunnel or the MCP server stops, all twelve Studio agents lose their
-  tools. For anything beyond a demo, host the MCP server on Azure Container Apps (see `docs/mcp.md`).
+- **Permanent MCP hosting.** The original benchmark used a temporary dev tunnel. All twelve Studio agents now use the
+  authenticated Azure Container Apps MCP service (see `docs/mcp.md`), so the local app and tunnel can be stopped.
+  The hosted service remains a shared dependency; scale-to-zero can add cold-start latency.
 
 ## Cost: what is measured, calculated, estimated or unknown
 
