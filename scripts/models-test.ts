@@ -1,8 +1,58 @@
-// Unit tests for the model feature's pure parts: reading and editing stored model settings, retirement warnings and naming.
+// Unit tests for the model feature: reading and editing stored model settings, retirement warnings, naming, the GitHub harness change flow and pac failure messages.
 import assert from "node:assert/strict";
-import { friendlyName, readHint, setHint, setSeries, warningFor } from "../server/models.js";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { changeGhSeries, friendlyName, readHint, setHint, setSeries, warningFor } from "../server/models.js";
+import { describePacFailure } from "../server/pac.js";
 
-const tests: [string, () => void][] = [
+/** A pac stand-in that, like the real one, refuses pull and push outside a workspace that has its .mcs sync state. */
+function fakePac(settings: string) {
+  const calls: string[][] = [];
+  const pushed: { dir: string; settings: string }[] = [];
+  const pac = async (args: string[]) => {
+    calls.push(args);
+    const [, verb] = args;
+    if (verb === "clone") {
+      const dir = join(args[args.indexOf("--output-dir") + 1], "Agent");
+      mkdirSync(join(dir, ".mcs"), { recursive: true });
+      writeFileSync(join(dir, "settings.mcs.yml"), settings);
+      return "Clone complete.";
+    }
+    if (verb === "pull" || verb === "push") {
+      const dir = args[args.indexOf("--project-dir") + 1];
+      if (!existsSync(join(dir, ".mcs"))) throw new Error("No synced workspace found at the specified directory. Run 'pac copilot clone' first.");
+      if (verb === "push") pushed.push({ dir, settings: readFileSync(join(dir, "settings.mcs.yml"), "utf8") });
+    }
+    return "";
+  };
+  return { pac, calls, pushed };
+}
+
+const tests: [string, () => void | Promise<void>][] = [
+  ["GitHub harness: the change runs on a clone with sync state, never pulls the committed workspace", async () => {
+    const fake = fakePac("agentSettings:\n    model:\n      series: Sonnet46\n");
+    const logs: string[] = [];
+    const result = await changeGhSeries("new_X", "claude-sonnet-5-5", (l) => logs.push(l), { pac: fake.pac, readSeries: async () => "claude-sonnet-5-5" });
+    assert.equal(result.current, "claude-sonnet-5-5");
+    assert.deepEqual(fake.calls.map((c) => c[1]), ["clone", "push", "publish"]);
+    assert.match(fake.pushed[0].settings, /series: claude-sonnet-5-5/);
+    assert.ok(!fake.pushed[0].dir.includes("copilot-studio-harness"));
+    assert.ok(!existsSync(fake.pushed[0].dir), "the temporary clone is removed");
+    await assert.rejects(
+      changeGhSeries("new_X", "claude-sonnet-5-5", () => undefined, { pac: fake.pac, readSeries: async () => "Sonnet46" }),
+      /still reports Sonnet46/,
+    );
+  }],
+  ["pac failures name the command and the reason, without banner lines or secrets", () => {
+    const err = Object.assign(new Error("Command failed: pac copilot pull --project-dir x"), {
+      stdout: "Connected as a@b.com\nMicrosoft PowerPlatform CLI\nVersion: 2.14.1\n\nError: No synced workspace found.\n",
+      stderr: "\x1b[31mAuthorization: Bearer abc.def.ghi\x1b[0m token=s3cret&x=1\n",
+    });
+    const text = describePacFailure(["copilot", "pull", "--project-dir", "x"], err);
+    assert.match(text, /^pac copilot pull failed: Error: No synced workspace found\./);
+    assert.doesNotMatch(text, /Connected as|Version:|abc\.def|s3cret|\[31m/);
+    assert.match(describePacFailure(["copilot", "push"], { killed: true }), /timed out/);
+  }],
   ["GitHub harness: series is replaced in place and nothing else changes", () => {
     const before = "agentSettings:\n    model:\n      series: Sonnet46\n\n    instructions:\n      segments:\n";
     assert.equal(setSeries(before, "claude-sonnet-5-5"), before.replace("Sonnet46", "claude-sonnet-5-5"));
@@ -52,7 +102,7 @@ const tests: [string, () => void][] = [
 let failed = 0;
 for (const [name, fn] of tests) {
   try {
-    fn();
+    await fn();
     console.log(`PASS ${name}`);
   } catch (e) {
     failed++;
