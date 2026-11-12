@@ -1,11 +1,16 @@
 node_modules
 web/dist
 copilot-studio
+copilot-studio-harness
+foundry-harness
+.azure
+**/.azure
 data
 docs
 scripts
 .git
-.env
+.env*
+**/.env*
 .msal-cache.json
 .agents
 .impeccable

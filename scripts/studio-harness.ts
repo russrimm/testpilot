@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { getAgent } from "../server/agents.js";
 import { studioGhAgents, studioGhInstructionsFor } from "../server/harness.js";
 import { ensureRef, templateRef, type ConnectionRef } from "./studio-dataverse.js";
+import { expectedTools, scopeHarnessMcp } from "../server/studioTools.js";
 
 /** An agent that already has the MCP tool attached and bound (created in the Studio UI); the others copy its connection. */
 const TEMPLATE_SCHEMA = "new_BropilotGHSeismicity";
@@ -33,6 +34,15 @@ const q = (s: string) => JSON.stringify(s);
 
 /** Public-website knowledge allows at most two path segments after the host. */
 const siteOk = (url: string) => new URL(url).pathname.split("/").filter(Boolean).length <= 2;
+
+function scopeTools(dir: string, sourceId: string) {
+  const toolsDir = join(dir, "capabilities", "tools");
+  for (const f of existsSync(toolsDir) ? readdirSync(toolsDir).filter((n) => n.endsWith(".mcs.yml")) : []) {
+    const path = join(toolsDir, f);
+    const src = readFileSync(path, "utf8");
+    if (/^kind:\s*McpTool/m.test(src)) writeFileSync(path, scopeHarnessMcp(src.replace(/^authMode:.*$/m, "authMode: Maker"), expectedTools(sourceId).typed));
+  }
+}
 
 mkdirSync(ROOT, { recursive: true });
 for (const a of selected) {
@@ -100,12 +110,7 @@ for (const a of selected) {
     }
   }
   if (mcp) {
-    const toolsDir = join(dir, "capabilities", "tools");
-    for (const f of existsSync(toolsDir) ? readdirSync(toolsDir).filter((n) => n.endsWith(".mcs.yml")) : []) {
-      const p = join(toolsDir, f);
-      const src = readFileSync(p, "utf8");
-      if (/^kind:\s*McpTool/m.test(src)) writeFileSync(p, src.replace(/^authMode:.*$/m, "authMode: Maker"));
-    }
+    scopeTools(dir, a.sourceId);
   }
   console.log(`prepared ${a.dir}: ${text.length} chars of instructions, ${sites.length} knowledge sites`);
 }
@@ -115,6 +120,7 @@ if (args.includes("--push") || args.includes("--publish")) {
     const dir = join(ROOT, a.dir);
     console.log(`\npush ${a.displayName}`);
     console.log(pac("copilot", "pull", "--project-dir", dir).trim().split("\n").slice(-2).join("\n"));
+    if (mcp) scopeTools(dir, a.sourceId);
     console.log(pac("copilot", "push", "--project-dir", dir).trim().split("\n").slice(-3).join("\n"));
     console.log(pac("copilot", "pull", "--project-dir", dir).trim().split("\n").slice(-1)[0]);
     if (args.includes("--publish")) {
