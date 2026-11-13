@@ -67,21 +67,22 @@ app.get("/api/models", async () => {
 /** The configured model of every deployment, read live from its platform. `?refresh=1` bypasses the one-minute cache. */
 app.get<{ Querystring: { refresh?: string } }>("/api/models/live", async (req, reply) => {
   try {
-    const sdk = await manager.listModels().catch(() => []);
-    return { models: await readModels(sdk, req.query.refresh === "1"), checkedAt: new Date().toISOString() };
+    let sdkError: string | undefined;
+    const sdk = await manager.listModels().catch((e: Error) => { sdkError = e.message; return []; });
+    return { models: await readModels(sdk, req.query.refresh === "1" || !!sdkError, sdkError), checkedAt: new Date().toISOString() };
   } catch (e) {
     return reply.code(500).send({ error: (e as Error).message });
   }
 });
 
-/** Changes the model of one deployed agent (Standard, GitHub harness or Foundry), streaming progress lines. */
+/** Saves an SDK agent default or changes a cloud agent's model, streaming progress lines. */
 app.post<{ Body: { agentId: string; runtime: RuntimeKind; model: string; provider?: string } }>("/api/models/set", async (req, reply) => {
   const b = req.body ?? ({} as never);
-  if (!b.agentId || !b.runtime || !b.model) return reply.code(400).send({ error: "agentId, runtime and model are required" });
+  if (typeof b.agentId !== "string" || !b.agentId || typeof b.runtime !== "string" || typeof b.model !== "string" || (!b.model && b.runtime !== "sdk")) return reply.code(400).send({ error: "agentId, runtime and model are required (model may be empty for the SDK default)" });
   reply.hijack();
   const write = sse(reply.raw);
   try {
-    const result = await setModel(b, (text) => write({ type: "log", text }));
+    const result = await setModel(b, (text) => write({ type: "log", text }), () => manager.listModels());
     write({ type: "done", result });
   } catch (e) {
     write({ type: "error", message: (e as Error).message });
@@ -100,6 +101,7 @@ app.get("/api/status", async () => {
 /** Runs one turn on one deployment: records telemetry, streams events, and reports per-turn stats with a labeled cost. */
 async function execute(kind: RuntimeKind, agentId: string, conversationId: string, message: string, model: string | undefined, out: (e: StreamEvent) => void, signal: AbortSignal) {
   const agent = getAgent(agentId);
+  if (kind === "sdk") model = manager.modelFor(conversationId, agentId, model);
   const rec = telemetry.begin({ agentId, runtime: kind, model: kind === "sdk" ? model || undefined : undefined, conversationId });
   let answer = "";
   const emit = (e: StreamEvent) => {

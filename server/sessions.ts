@@ -6,6 +6,7 @@ import { getAgent, specialists, systemMessageFor } from "./agents.js";
 import { MISSION_CONTROL_ID, setConsultRunner, type ConsultResult } from "./orchestrator.js";
 import type { TurnStats } from "./cost.js";
 import type { Telemetry, TurnRecorder } from "./telemetry.js";
+import { readConfig } from "./models.js";
 
 export type StreamEvent =
   | { type: "delta"; text: string }
@@ -16,11 +17,14 @@ export type StreamEvent =
   | { type: "error"; message: string };
 
 interface Conversation {
-  session: CopilotSession;
+  session: Pick<CopilotSession, "on" | "abort" | "sendAndWait" | "disconnect">;
   agentId: string;
   model?: string;
   busy: boolean;
 }
+
+type SessionClient = Omit<Pick<CopilotClient, "start" | "stop" | "listModels" | "getAuthStatus" | "createSession">, "createSession">
+  & { createSession: (...args: Parameters<CopilotClient["createSession"]>) => Promise<Conversation["session"]> };
 
 // Agents may only call their own custom tools; shell/file/URL access is rejected.
 const permissionHandler: PermissionHandler = (request) =>
@@ -30,7 +34,6 @@ const sandboxDir = join(tmpdir(), "testpilot-sandbox");
 mkdirSync(sandboxDir, { recursive: true });
 
 export class ConversationManager {
-  private client = new CopilotClient();
   private started?: Promise<void>;
   private conversations = new Map<string, Conversation>();
   /** Set by the server so delegated turns are recorded like any other turn. */
@@ -38,7 +41,7 @@ export class ConversationManager {
   private consultSlots = 3;
   private consultWaiters: (() => void)[] = [];
 
-  constructor() {
+  constructor(private client: SessionClient = new CopilotClient(), private defaultModel = (agentId: string) => readConfig().sdk?.[agentId] || undefined) {
     setConsultRunner((agentId, question) => this.consult(agentId, question, MISSION_CONTROL_ID));
   }
 
@@ -66,9 +69,10 @@ export class ConversationManager {
       return { error: `Unknown specialist '${agentId}'. Valid ids: ${specialists.map((s) => s.id).join(", ")}.` };
     }
     if (!question?.trim()) return { error: "question is required." };
-    await this.acquireConsultSlot();
     const conversationId = `consult-${crypto.randomUUID()}`;
-    const rec = this.telemetry?.begin({ agentId, runtime: "sdk", conversationId, delegatedBy: by });
+    const model = this.modelFor(conversationId, agentId);
+    await this.acquireConsultSlot();
+    const rec = this.telemetry?.begin({ agentId, runtime: "sdk", conversationId, model, delegatedBy: by });
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), 120_000);
     const t0 = Date.now();
@@ -78,7 +82,7 @@ export class ConversationManager {
     const toolErrors: string[] = [];
     let thrown: string | undefined;
     try {
-      await this.chat(conversationId, agentId, question, undefined, (e) => {
+      await this.chat(conversationId, agentId, question, model, (e) => {
         rec?.observe(e);
         if (e.type === "delta") answer += e.text;
         else if (e.type === "tool_start") {
@@ -110,7 +114,7 @@ export class ConversationManager {
   async listModels() {
     await this.ensureStarted();
     const models = await this.client.listModels();
-    return models.map((m) => ({ id: m.id, name: m.name }));
+    return models.filter((m) => !m.policy || m.policy.state === "enabled").map((m) => ({ id: m.id, name: m.name }));
   }
 
   async authStatus() {
@@ -118,7 +122,7 @@ export class ConversationManager {
     return this.client.getAuthStatus();
   }
 
-  private async open(agentId: string, model?: string): Promise<CopilotSession> {
+  private async open(agentId: string, model?: string): Promise<Conversation["session"]> {
     await this.ensureStarted();
     const agent = getAgent(agentId);
     if (!agent) throw new Error(`Unknown agent: ${agentId}`);
@@ -133,8 +137,16 @@ export class ConversationManager {
     });
   }
 
+  /** Defaults apply only when opening a session; changing one must not reset an existing conversation. */
+  modelFor(conversationId: string, agentId: string, requested?: string): string | undefined {
+    if (requested !== undefined) return requested;
+    const existing = this.conversations.get(conversationId);
+    return existing?.agentId === agentId ? existing.model : this.defaultModel(agentId);
+  }
+
   /** Sends a message and streams events through `emit`. Resolves when the turn is finished. */
   async chat(conversationId: string, agentId: string, message: string, model: string | undefined, emit: (e: StreamEvent) => void, signal: AbortSignal, rec?: TurnRecorder) {
+    model = this.modelFor(conversationId, agentId, model);
     let convo = this.conversations.get(conversationId);
     if (convo && (convo.agentId !== agentId || convo.model !== model)) {
       await this.reset(conversationId);

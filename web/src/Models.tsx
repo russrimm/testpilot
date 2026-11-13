@@ -25,7 +25,7 @@ export function useLiveModels() {
     void refresh();
   }, [refresh]);
   // Retry a failed read every 15 seconds (up to 8 times) so a transient error, such as a restart, heals without a page reload.
-  const failed = !!error || models.some((m) => m.error);
+  const failed = !!error || models.some((m) => m.error || m.optionsError);
   const retries = useRef(0);
   useEffect(() => {
     if (!failed) {
@@ -45,7 +45,7 @@ export function useLiveModels() {
 export const modelOf = (models: ModelInfo[], agentId: string, runtime: Runtime) => models.find((m) => m.agentId === agentId && m.runtime === runtime);
 
 const MODEL_KIND: Record<Runtime, string> = {
-  sdk: "chosen per chat",
+  sdk: "agent default",
   studio: "configured",
   "studio-gh": "configured",
   foundry: "configured",
@@ -54,9 +54,9 @@ const MODEL_KIND: Record<Runtime, string> = {
 /** One-line model summary for a card or column: the configured model, with a marker when something needs attention. */
 export function ModelLine({ info, loading, sdkChoice }: { info?: ModelInfo; loading?: boolean; sdkChoice?: string }) {
   if (!info) return <span className="model-line muted">{loading ? "Model: reading…" : "Model: unknown"}</span>;
-  const name = info.runtime === "sdk" ? sdkChoice || "Chosen per chat" : info.currentName;
-  const flag = info.error ? "⚠" : info.warning ? "⚠" : info.differs ? "≠" : "";
-  const title = [info.error, info.warning, info.differs, info.basis === "configured" ? "Read live from the deployed agent's settings." : "Pick the model in the chat header before the first message."].filter(Boolean).join(" ");
+  const name = info.runtime === "sdk" ? sdkChoice || info.currentName : info.currentName;
+  const flag = info.error || info.optionsError || info.warning ? "⚠" : info.differs ? "≠" : "";
+  const title = [info.error, info.optionsError, info.warning, info.differs, info.basis === "configured" ? "Read live from the deployed agent's settings." : "Saved per agent. Existing chats keep their model."].filter(Boolean).join(" ");
   return (
     <span className={`model-line ${info.error ? "bad" : info.warning || info.differs ? "warn" : ""}`} title={title}>
       <span className="model-label">Model</span> {name}{flag && <span className="model-flag" aria-label="needs attention"> {flag}</span>}
@@ -67,17 +67,15 @@ export function ModelLine({ info, loading, sdkChoice }: { info?: ModelInfo; load
 type Stage = "idle" | "review" | "running" | "done" | "error";
 
 const IMPACT: Record<Runtime, string> = {
-  sdk: "",
+  sdk: "This saves the default model for this SDK agent, including new chats, comparisons and delegated specialist sessions. Other agents are unchanged. Existing chats keep their model; start a new chat to use the change.",
   studio: "This changes the live Standard agent and republishes it, so everyone who uses it gets the new model. It takes about a minute or two.",
   "studio-gh": "This changes the live GitHub harness agent and republishes it, so everyone who uses it gets the new model. It takes about a minute or two.",
   foundry: "This creates a new version of the Foundry agent, and a model deployment first if one is needed. New conversations use it; the agent keeps its instructions and tools.",
 };
 
-/** Shows the agent's model and, for cloud agents, lets the user change it after a review step. */
+/** Each agent gets its own harness-specific catalog and review step. */
 export function ModelPanel({ info, onChanged }: { info: ModelInfo; onChanged: () => void }) {
   const [choice, setChoice] = useState("");
-  const [custom, setCustom] = useState("");
-  const [provider, setProvider] = useState("");
   const [stage, setStage] = useState<Stage>("idle");
   const [log, setLog] = useState<string[]>([]);
   const [result, setResult] = useState<SetResult | null>(null);
@@ -86,8 +84,6 @@ export function ModelPanel({ info, onChanged }: { info: ModelInfo; onChanged: ()
 
   useEffect(() => {
     setChoice("");
-    setCustom("");
-    setProvider("");
     setStage("idle");
     setLog([]);
     setResult(null);
@@ -95,16 +91,11 @@ export function ModelPanel({ info, onChanged }: { info: ModelInfo; onChanged: ()
     setOpen(false);
   }, [info.agentId, info.runtime]);
 
-  const isCustom = choice === "__custom";
-  const target = isCustom ? custom.trim() : choice;
+  const target = choice === "__default" ? "" : choice;
   const option = info.options.find((o) => o.id === choice);
-  const targetName = isCustom ? target : option?.name ?? target;
-  const same = !!target && target === info.current;
-  const valid = !!target && (!isCustom || /^[A-Za-z0-9][\w.-]{0,63}$/.test(target));
-
-  if (info.runtime === "sdk") {
-    return <div className="model-panel muted small">The Copilot SDK model is chosen per chat with the <strong>Model</strong> selector at the top right, before the first message. This agent runs in this app, so there is nothing deployed to change.</div>;
-  }
+  const targetName = choice === "__default" ? "Copilot default" : option?.name ?? target;
+  const same = !!choice && target === (info.current ?? "");
+  const valid = !info.optionsError && (!!option || (info.runtime === "sdk" && choice === "__default"));
 
   const apply = async () => {
     setStage("running");
@@ -112,16 +103,20 @@ export function ModelPanel({ info, onChanged }: { info: ModelInfo; onChanged: ()
     setError("");
     const ac = new AbortController();
     try {
-      for await (const ev of sseJson<{ type: string; text?: string; message?: string; result?: SetResult }>("/api/models/set", { agentId: info.agentId, runtime: info.runtime, model: target, provider: provider || undefined }, ac.signal)) {
+      let completed = false;
+      for await (const ev of sseJson<{ type: string; text?: string; message?: string; result?: SetResult }>("/api/models/set", { agentId: info.agentId, runtime: info.runtime, model: target }, ac.signal)) {
         if (ev.type === "log" && ev.text) setLog((l) => [...l, ev.text!]);
         else if (ev.type === "done") {
+          completed = true;
           setResult(ev.result ?? null);
           setStage("done");
         } else if (ev.type === "error") {
+          completed = true;
           setError(ev.message ?? "The change failed.");
           setStage("error");
         }
       }
+      if (!completed) throw new Error("The connection ended before the model change was confirmed. Refresh the models before retrying.");
     } catch (e) {
       setError((e as Error).message);
       setStage("error");
@@ -138,9 +133,13 @@ export function ModelPanel({ info, onChanged }: { info: ModelInfo; onChanged: ()
           {info.current && info.current !== info.currentName && <code className="small"> {info.current}</code>}
           {info.provider && <span className="muted small"> · {info.provider}</span>}
         </div>
-        <button type="button" className="new-chat" onClick={() => setOpen((o) => !o)} disabled={stage === "running" || !!info.error}>{open ? "Close" : "Change model"}</button>
+        <div>
+          <button type="button" className="new-chat" onClick={onChanged} disabled={stage === "running"}>Refresh models</button>{" "}
+          <button type="button" className="new-chat" onClick={() => setOpen((o) => !o)} disabled={stage === "running" || !!info.error || !!info.optionsError}>{open ? "Close" : "Change model"}</button>
+        </div>
       </div>
       {info.error && <p className="model-note bad">⚠ {info.error}</p>}
+      {info.optionsError && <p className="model-note bad">⚠ Model discovery failed: {info.optionsError}</p>}
       {info.warning && <p className="model-note warn">⚠ {info.warning}</p>}
       {info.differs && <p className="model-note warn">≠ {info.differs}</p>}
       {open && (
@@ -149,32 +148,18 @@ export function ModelPanel({ info, onChanged }: { info: ModelInfo; onChanged: ()
             New model
             <select value={choice} onChange={(e) => { setChoice(e.target.value); setStage("idle"); }} disabled={stage === "running"}>
               <option value="">Choose…</option>
+              {info.runtime === "sdk" && <option value="__default">Copilot default{!info.current ? " (current)" : ""}</option>}
               {info.options.map((o) => <option key={o.id} value={o.id}>{o.name}{o.id === info.current ? " (current)" : ""}{o.deploy ? " (new deployment)" : ""}</option>)}
-              {info.allowCustom && <option value="__custom">Other: enter an identifier…</option>}
             </select>
           </label>
           {option?.note && <p className="model-note muted">{option.note}</p>}
-          {isCustom && (
-            <div className="model-custom">
-              <input value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Stored model identifier, for example GPT5Chat" aria-label="Model identifier" disabled={stage === "running"} />
-              {info.runtime === "studio" && (
-                <select value={provider} onChange={(e) => setProvider(e.target.value)} aria-label="Provider" disabled={stage === "running"}>
-                  <option value="">Provider: none</option>
-                  <option value="OpenAI">OpenAI</option>
-                  <option value="AzureOpenAI">AzureOpenAI</option>
-                  <option value="Anthropic">Anthropic</option>
-                  <option value="GoogleVertexAI">GoogleVertexAI</option>
-                </select>
-              )}
-              <p className="model-note warn">⚠ Copilot Studio accepts any identifier without checking it, and an unrecognized one can silently fall back to the default model. Use the exact value Studio stores for the model you picked in its model selector.</p>
-            </div>
-          )}
           {stage === "idle" && <button type="button" className="apply" disabled={!valid || same} onClick={() => setStage("review")}>{same ? "Already using this model" : "Review change"}</button>}
           {stage === "review" && (
             <div className="model-review">
               <p><strong>Change {RUNTIME_LABEL[info.runtime]} model to {targetName}?</strong></p>
               <p className="small">{IMPACT[info.runtime]}</p>
-              <button type="button" className="apply" onClick={() => void apply()}>Apply to the live agent</button>{" "}
+              {option?.note && <p className="model-note">{option.note}</p>}
+              <button type="button" className="apply" disabled={!valid || same} onClick={() => void apply()}>{info.runtime === "sdk" ? "Save agent model" : "Apply to the live agent"}</button>{" "}
               <button type="button" className="new-chat" onClick={() => setStage("idle")}>Cancel</button>
             </div>
           )}
