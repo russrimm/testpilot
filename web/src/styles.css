@@ -56,6 +56,16 @@ header h1 span { display: none; color: var(--muted); font-weight: 400; font-size
 .health-dot.critical { color: var(--bad); }
 .health-dot.idle { color: var(--muted); }
 
+.help { flex: 1; min-height: 0; overflow: auto; padding: 20px; }
+.help-content { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; line-height: 1.6; }
+.help h2, .help p { margin: 0; }
+.help-intro { color: var(--muted); }
+.help .panel > * + * { margin-top: 12px; }
+.help ol { padding-left: 24px; }
+.help li + li { margin-top: 8px; }
+.help-links { display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.help a { color: var(--accent); text-underline-offset: 3px; }
+
 .mon { flex: 1; overflow: auto; padding: 16px 20px 28px; display: flex; flex-direction: column; gap: 16px; min-height: 0; }
 .mon > * { flex-shrink: 0; }
 .mon-bar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; font-size: 0.85rem; }
@@ -145,7 +155,7 @@ header h1 span { display: none; color: var(--muted); font-weight: 400; font-size
 .strip .cell.error { background: var(--bad); }
 .strip .cell.aborted { background: var(--muted); }
 
-@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } header { flex-wrap: wrap; gap: 8px; } }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } header { flex-wrap: wrap; gap: 8px; } .tabs { max-width: 100%; margin: 0; flex-wrap: wrap; } }
 
 main { flex: 1; display: grid; grid-template-columns: minmax(320px, 420px) 1fr; min-height: 0; }
 .gallery { border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }

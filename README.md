@@ -66,6 +66,9 @@ fluctuate. Measure your own with `npm run cost` (real, billable requests).
 credits, data-source health probes and recent turns for every agent on both runtimes, with alert rules and a Prometheus
 `/metrics` endpoint. No extra services or cost. See [docs/monitoring.md](docs/monitoring.md).
 
+**Help & About:** open the **Help & About** tab (or `#help`) for getting-started guidance, creator Russ Rimmerman's bio,
+LinkedIn and GitHub profile, and links to the repository, documentation, and issue tracker.
+
 **MCP server:** the 16 live-data tools are also an MCP server (`/mcp` over HTTP, `npm run mcp` over stdio, a hosting-ready
 `npm run mcp:http` and Dockerfile), with bearer-key auth. Use them from VS Code, any Copilot SDK agent or Copilot Studio.
 See [docs/mcp.md](docs/mcp.md); verify with `npm run mcp:test`.
