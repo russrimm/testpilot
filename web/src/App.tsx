@@ -4,6 +4,7 @@ import { Markdown } from "./Markdown";
 import { Compare } from "./Compare";
 import { StatsLine } from "./Stats";
 import { Monitor } from "./Monitor";
+import { Help } from "./Help";
 import { ModelLine, ModelPanel, modelOf, useLiveModels, type ModelInfo } from "./Models";
 
 const VERTICAL_LABEL: Record<Vertical, string> = { "cross-industry": "Cross-industry", "oil-gas": "Oil & Gas", energy: "Energy & Utilities" };
@@ -20,8 +21,8 @@ interface ChatState {
 const blankChat = (model: string): ChatState => ({ conversationId: crypto.randomUUID(), model, messages: [], busy: false, draft: "" });
 
 export function App() {
-  const [view, setViewState] = useState<"agents" | "monitor" | "compare">(() => (location.hash === "#monitor" ? "monitor" : location.hash === "#compare" ? "compare" : "agents"));
-  const setView = (v: "agents" | "monitor" | "compare") => {
+  const [view, setViewState] = useState<"agents" | "monitor" | "compare" | "help">(() => (location.hash === "#monitor" ? "monitor" : location.hash === "#compare" ? "compare" : location.hash === "#help" ? "help" : "agents"));
+  const setView = (v: "agents" | "monitor" | "compare" | "help") => {
     setViewState(v);
     history.replaceState(null, "", v === "agents" ? "#" : `#${v}`);
   };
@@ -155,6 +156,7 @@ export function App() {
           <button role="tab" aria-selected={view === "monitor"} className={view === "monitor" ? "active" : ""} onClick={() => setView("monitor")}>
             Monitoring <span className={`health-dot ${health}`} aria-label={`health: ${health}`}>{HEALTH_DOT[health] ?? "○"}</span>
           </button>
+          <button role="tab" aria-selected={view === "help"} className={view === "help" ? "active" : ""} onClick={() => setView("help")}>Help &amp; About</button>
         </div>
         <div className="header-right">
           {(runtime === "studio" || runtime === "studio-gh") && studio.configured && (studio.signedIn
@@ -173,7 +175,7 @@ export function App() {
         </div>
       </header>
       {signInError && <div className="banner bad">⚠ {signInError}</div>}
-      {view === "monitor" ? <Monitor /> : view === "compare" ? <Compare agents={agents} studioReady={studio.signedIn} models={live.models} /> : (
+      {view === "help" ? <Help /> : view === "monitor" ? <Monitor /> : view === "compare" ? <Compare agents={agents} studioReady={studio.signedIn} models={live.models} /> : (
       <>
       <div className="banner">Live data: agents query NYISO, NOAA/NWS, USGS, Open-Meteo, GitHub, Microsoft MSRC, CISA and FIRST.org in real time. Nothing is simulated; analysis is informational, not operational or financial advice.</div>
       <main>

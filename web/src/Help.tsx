@@ -1,0 +1,41 @@
+const REPO_URL = "https://github.com/russrimm/testpilot";
+
+export function Help() {
+  return (
+    <section className="help" aria-labelledby="help-title">
+      <div className="help-content">
+        <h2 id="help-title">Help &amp; About</h2>
+        <p className="help-intro">TestPilot brings live-data specialist agents together across the Copilot SDK, Copilot Studio, and Microsoft Foundry.</p>
+        <section className="panel" aria-labelledby="help-start">
+          <h3 id="help-start">Getting started</h3>
+          <ol>
+            <li>Open <strong>Agents</strong>, filter by industry or agent type, and select a card. Each card represents one deployed agent.</li>
+            <li>Try a sample prompt or ask your own question. Expand tool steps to see the live data behind the answer.</li>
+            <li>For Copilot SDK agents, choose a model before sending your first message. Use <strong>New chat</strong> to change it later. Copilot Studio agents may require sign-in.</li>
+            <li>Switch cards without losing your conversations. Replies keep streaming while you browse.</li>
+          </ol>
+          <p>Use <strong>Compare</strong> to ask an agent's platforms the same question and compare answers and costs. Open <strong>Monitoring</strong> for live health, latency, usage, and tool errors.</p>
+          <p>Answers are informational, not operational or financial advice. Check cited sources and timestamps before acting.</p>
+        </section>
+        <section className="panel" aria-labelledby="help-author">
+          <h3 id="help-author">About the creator</h3>
+          <p><strong>Russ Rimmerman</strong></p>
+          <p>Microsoft Cloud Solution Architect focused on Artificial Intelligence, and Power Platform technologies.</p>
+          <nav className="help-links" aria-label="Creator links">
+            <a href="https://www.linkedin.com/in/russrimm" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+            <a href="https://github.com/russrimm" target="_blank" rel="noopener noreferrer">GitHub profile</a>
+          </nav>
+        </section>
+        <section className="panel" aria-labelledby="help-resources">
+          <h3 id="help-resources">Project &amp; support</h3>
+          <nav className="help-links" aria-label="Project resources">
+            <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub repository</a>
+            <a href={`${REPO_URL}#readme`} target="_blank" rel="noopener noreferrer">Setup &amp; documentation</a>
+            <a href={`${REPO_URL}/issues`} target="_blank" rel="noopener noreferrer">Report an issue</a>
+          </nav>
+          <p>When reporting a problem, include the agent, platform, error message, and steps to reproduce it. Do not include credentials or sensitive conversation data.</p>
+        </section>
+      </div>
+    </section>
+  );
+}
