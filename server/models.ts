@@ -1,73 +1,55 @@
 import { exec } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { agents, getAgent } from "./agents.js";
 import { dv } from "./dataverse.js";
 import { deploymentsFor, type RuntimeKind } from "./deployments.js";
-import { azdEnvValue, foundryToken, projectEndpoint } from "./foundry.js";
+import { foundryToken, projectEndpoint } from "./foundry.js";
 import { studioGhAgents } from "./harness.js";
 import { pacAsync } from "./pac.js";
+import { foundryAccountScope, foundryCatalog, studioCatalogs, type ModelOption, type StudioModelKind } from "./modelCatalogs.js";
 
+export type { ModelOption } from "./modelCatalogs.js";
 const sh = promisify(exec);
 const ROOT = join(import.meta.dirname, "..");
 const CONFIG_FILE = join(ROOT, "config", "models.json");
-
-/** One selectable model. `verified` means the stored identifier was seen written by Copilot Studio or is documented by Microsoft. */
-export interface ModelOption {
-  id: string;
-  name: string;
-  provider?: string;
-  note?: string;
-  verified: boolean;
-  /** Foundry only: choosing it first creates this model deployment in the project. */
-  deploy?: { model: string; version: string };
-}
 
 export interface ModelInfo {
   agentId: string;
   runtime: RuntimeKind;
   ref: string | null;
-  /** The identifier stored on the agent, or null when none is set (Studio then uses its default) or it is chosen per chat. */
+  /** The saved SDK default or cloud agent identifier; null when the platform default is selected. */
   current: string | null;
   currentName: string;
   provider?: string;
-  /** configured = read from the deployed agent's settings; per-chat = picked in the chat header. */
-  basis: "configured" | "per-chat";
+  /** SDK defaults are saved per agent; cloud models are read from the deployed agent. */
+  basis: "configured" | "per-agent";
   options: ModelOption[];
   allowCustom: boolean;
   warning?: string;
   /** Set when this agent's model differs from the other agents on the same platform. */
   differs?: string;
   error?: string;
+  optionsError?: string;
 }
 
 export const RETIREMENTS: Record<string, { date: string; replacement: string }> = {
-  GPT5Chat: { date: "2026-11-12", replacement: "GPT-6 Luna" },
+  GPT5Chat: { date: "2026-11-12", replacement: "a currently available model" },
 };
 
-/** Standard harness: hint values documented by Microsoft or read from agents here. Others can be entered as a custom value. */
-export const STANDARD_MODELS: ModelOption[] = [
+/** Friendly labels for older stored values, not selectable model catalogs. */
+const STANDARD_MODELS: ModelOption[] = [
   { id: "GPT5Chat", name: "GPT-5 Chat", note: "Retires 2026-11-12 (replacement: GPT-6 Luna)", verified: true },
   { id: "Sonnet46", name: "Claude Sonnet 4.6", provider: "Anthropic", verified: true },
 ];
 
 /** GitHub Copilot harness: `series` values read from agents here (the second was chosen in the Studio picker). */
-export const GH_MODELS: ModelOption[] = [
+const GH_MODELS: ModelOption[] = [
   { id: "Sonnet46", name: "Claude Sonnet 4.6", verified: true },
   { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", verified: true },
 ];
-
-/** Models that can be deployed to the Foundry project without leaving the app (GlobalStandard, versions from `az cognitiveservices model list`). */
-export const FOUNDRY_DEPLOYABLE: { model: string; version: string; name: string }[] = [
-  { model: "gpt-5.4", version: "2026-03-05", name: "GPT-5.4" },
-  { model: "gpt-5.4-nano", version: "2026-03-17", name: "GPT-5.4 nano" },
-  { model: "gpt-6-luna", version: "2026-09-22", name: "GPT-6 Luna" },
-];
-const FOUNDRY_CAPACITY = 300;
-
-const FOUNDRY_PRICE_NOTE = "No confirmed list price here, so cost shows as unknown.";
 
 export const friendlyName = (runtime: RuntimeKind, id: string | null): string => {
   if (!id) return runtime === "foundry" ? "Unknown" : "Not set (Copilot Studio default)";
@@ -95,18 +77,24 @@ export function setSeries(yaml: string, series: string): string {
 }
 
 /** Reads the model hint and provider from a standard agent's GPT component or agent.mcs.yml. */
-export function readHint(yaml: string): { hint: string | null; provider?: string } {
+export function readHint(yaml: string): { hint: string | null; provider?: string; kind?: string } {
   const model = /^\s*model:\s*\r?\n((?:[ \t]+\S.*\r?\n?)*)/m.exec(yaml)?.[1] ?? "";
-  const hint = /modelNameHint:\s*(\S+)/.exec(model)?.[1] ?? null;
-  const provider = /provider:\s*(\S+)/.exec(model)?.[1];
-  return { hint, provider };
+  const hint = /^ {4}modelNameHint:\s*(\S+)/m.exec(model)?.[1] ?? null;
+  const provider = /^ {4}provider:\s*(\S+)/m.exec(model)?.[1];
+  const kind = /^ {4}kind:\s*(\S+)/m.exec(model)?.[1];
+  return { hint, provider, ...(kind ? { kind } : {}) };
 }
 
-/** Sets aISettings.model.modelNameHint (and provider) in agent.mcs.yml, creating the blocks when absent. No `kind` is written. */
-export function setHint(yaml: string, hint: string, provider?: string): string {
+/** Production uses CurrentModels (implicit); reasoning, preview and experimental models require their own discriminator. */
+export function setHint(yaml: string, hint: string, provider?: string, kind: StudioModelKind = "CurrentModels"): string {
   const eol = yaml.includes("\r\n") ? "\r\n" : "\n";
   const lines = yaml.split(/\r?\n/);
-  const block = (indent: string) => [`${indent}modelNameHint: ${hint}`, ...(provider ? [`${indent}provider: ${provider}`] : [])];
+  const production = kind === "CurrentModels";
+  const block = (indent: string) => [
+    ...(!production ? [`${indent}kind: ${kind}`] : []),
+    `${indent}modelNameHint: ${hint}`,
+    ...(production && provider ? [`${indent}provider: ${provider}`] : []),
+  ];
   const ai = lines.findIndex((l) => /^aISettings:\s*$/.test(l));
   if (ai < 0) {
     while (lines.length && lines[lines.length - 1] === "") lines.pop();
@@ -122,33 +110,44 @@ export function setHint(yaml: string, hint: string, provider?: string): string {
   const mi = ai + 1 + m;
   let mEnd = mi + 1;
   while (mEnd < aiEnd && /^\s{3,}\S/.test(lines[mEnd])) mEnd++;
-  const kept = lines.slice(mi + 1, mEnd).filter((l) => !/^\s+(modelNameHint|provider):/.test(l));
+  let omit = false;
+  const kept = lines.slice(mi + 1, mEnd).filter((l) => {
+    const key = /^ {4}(\w+):/.exec(l)?.[1];
+    if (key) omit = ["kind", "modelNameHint", "provider", ...(!production ? ["apiType", "connection"] : [])].includes(key);
+    return !omit;
+  });
   lines.splice(mi + 1, mEnd - mi - 1, ...block("    "), ...kept);
   return lines.join(eol);
 }
 
 // ---------- desired-model config (read by the Foundry generator so a redeploy does not revert a change) ----------
 
-type DesiredConfig = { foundry?: Record<string, string> };
+type DesiredConfig = { foundry?: Record<string, string>; sdk?: Record<string, string> };
 
-export function readConfig(): DesiredConfig {
+export function readConfig(path = CONFIG_FILE): DesiredConfig {
+  let text: string;
   try {
-    return JSON.parse(readFileSync(CONFIG_FILE, "utf8")) as DesiredConfig;
-  } catch {
-    return {};
+    text = readFileSync(path, "utf8");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw e;
   }
+  const config: unknown = JSON.parse(text);
+  if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error("Invalid model configuration.");
+  for (const value of Object.values(config)) {
+    if (!value || typeof value !== "object" || Array.isArray(value) || Object.values(value).some((m) => typeof m !== "string")) throw new Error("Invalid model configuration.");
+  }
+  return config as DesiredConfig;
 }
 
-export function writeFoundryChoice(sourceId: string, model: string) {
-  const cfg = readConfig();
-  cfg.foundry = { ...(cfg.foundry ?? {}), [sourceId]: model };
-  mkdirSync(join(ROOT, "config"), { recursive: true });
-  writeFileSync(CONFIG_FILE, `${JSON.stringify(cfg, null, 2)}\n`);
+export function writeModelChoice(runtime: "sdk" | "foundry", sourceId: string, model: string, path = CONFIG_FILE) {
+  const cfg = readConfig(path);
+  cfg[runtime] = { ...(cfg[runtime] ?? {}), [sourceId]: model };
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(cfg, null, 2)}\n`);
 }
 
 // ---------- reading ----------
-
-const SAFE = /^[\w.-]+$/;
 
 async function foundryGet(path: string): Promise<any> {
   const project = projectEndpoint();
@@ -158,42 +157,23 @@ async function foundryGet(path: string): Promise<any> {
   return res.json();
 }
 
-function accountScope() {
-  const rg = azdEnvValue("AZURE_RESOURCE_GROUP");
-  const account = azdEnvValue("AZURE_AI_ACCOUNT_NAME");
-  if (!rg || !account || !SAFE.test(rg) || !SAFE.test(account)) throw new Error("Could not find the Foundry account in the azd environment (foundry-harness/.azure).");
-  return { rg, account };
-}
-
-async function foundryDeployments(): Promise<string[]> {
-  const { rg, account } = accountScope();
-  const { stdout } = await sh(`az cognitiveservices account deployment list -g ${rg} -n ${account} --query "[].name" -o json`, { timeout: 90_000 });
-  return JSON.parse(stdout) as string[];
-}
-
-function foundryOptions(existing: string[]): ModelOption[] {
-  const out: ModelOption[] = existing.map((id) => ({ id, name: id, verified: true, note: id === "gpt-5.4-mini" ? undefined : FOUNDRY_PRICE_NOTE }));
-  for (const d of FOUNDRY_DEPLOYABLE) {
-    if (!existing.includes(d.model)) out.push({ id: d.model, name: d.name, verified: true, deploy: { model: d.model, version: d.version }, note: `Creates a ${d.model} deployment (Global Standard, ${FOUNDRY_CAPACITY}K tokens per minute; billed per use). ${FOUNDRY_PRICE_NOTE}` });
-  }
-  return out;
-}
-
 let cache: { at: number; value: ModelInfo[] } | undefined;
 export const invalidateModels = () => {
   cache = undefined;
 };
 
 /** Reads the configured model of every deployment from its platform. Cached for a minute. */
-export async function readModels(sdkModels: { id: string; name: string }[], force = false): Promise<ModelInfo[]> {
+export async function readModels(sdkModels: { id: string; name: string }[], force = false, sdkError?: string): Promise<ModelInfo[]> {
   if (!force && cache && Date.now() - cache.at < 60_000) return cache.value;
   const failures: Record<string, string> = {};
 
-  const [stdRows, ghRows, depl] = await Promise.all([
+  const [stdRows, ghRows, foundryModels, studioModels] = await Promise.all([
     dv<{ value: { schemaname: string; data: string }[] }>("botcomponents?$select=schemaname,data&$filter=startswith(schemaname,'new_Bropilot') and endswith(schemaname,'.gpt.default')").catch((e: Error) => ((failures.studio = e.message), { value: [] })),
     dv<{ value: { schemaname: string; configuration: string }[] }>("bots?$select=schemaname,configuration&$filter=startswith(schemaname,'new_BropilotGH')").catch((e: Error) => ((failures["studio-gh"] = e.message), { value: [] })),
-    foundryDeployments().catch((e: Error) => ((failures.deployments = e.message), [] as string[])),
+    foundryCatalog().catch((e: Error) => ((failures.foundryOptions = e.message), [] as ModelOption[])),
+    studioCatalogs().catch((e: Error) => ((failures.studioOptions = e.message), { studio: [] as ModelOption[], "studio-gh": [] as ModelOption[] })),
   ]);
+  const config = readConfig();
   const std = new Map(stdRows.value.map((r) => [r.schemaname.replace(/\.gpt\.default$/, ""), readHint(String(r.data))]));
   const gh = new Map(ghRows.value.map((r) => [r.schemaname, /"series"\s*:\s*"([^"]+)"/.exec(String(r.configuration))?.[1] ?? null]));
 
@@ -203,17 +183,18 @@ export async function readModels(sdkModels: { id: string; name: string }[], forc
     for (const d of deploymentsFor(agent)) {
       const base = { agentId: agent.id, runtime: d.runtime, ref: d.ref };
       if (d.runtime === "sdk") {
-        infos.push({ ...base, current: null, currentName: "Chosen per chat", basis: "per-chat", options: sdkModels.map((m) => ({ id: m.id, name: m.name, verified: true })), allowCustom: false });
+        const current = config.sdk?.[agent.id] || null;
+        infos.push({ ...base, current, currentName: sdkModels.find((m) => m.id === current)?.name ?? current ?? "Copilot default", basis: "per-agent", options: sdkModels.map((m) => ({ id: m.id, name: m.name, verified: true })), allowCustom: false, optionsError: sdkError, warning: current && !sdkError && !sdkModels.some((m) => m.id === current) ? "This saved model is no longer in the SDK catalog. Choose an available model before starting a new chat." : undefined });
       } else if (d.runtime === "studio") {
         const r = std.get(d.ref!);
         const err = failures.studio ?? (r ? undefined : "Agent not found in the environment.");
-        infos.push({ ...base, current: r?.hint ?? null, currentName: err ? "Unavailable" : friendlyName("studio", r?.hint ?? null), provider: r?.provider, basis: "configured", options: STANDARD_MODELS, allowCustom: true, warning: warningFor("studio", r?.hint ?? null), error: err });
+        infos.push({ ...base, current: r?.hint ?? null, currentName: err ? "Unavailable" : studioModels.studio.find((m) => m.id === r?.hint)?.name ?? friendlyName("studio", r?.hint ?? null), provider: r?.provider, basis: "configured", options: studioModels.studio, allowCustom: false, warning: warningFor("studio", r?.hint ?? null), error: err, optionsError: failures.studioOptions });
       } else if (d.runtime === "studio-gh") {
         const s = gh.get(d.ref!);
         const err = failures["studio-gh"] ?? (gh.has(d.ref!) ? undefined : "Agent not found in the environment.");
-        infos.push({ ...base, current: s ?? null, currentName: err ? "Unavailable" : friendlyName("studio-gh", s ?? null), basis: "configured", options: GH_MODELS, allowCustom: true, error: err });
+        infos.push({ ...base, current: s ?? null, currentName: err ? "Unavailable" : studioModels["studio-gh"].find((m) => m.id === s)?.name ?? friendlyName("studio-gh", s ?? null), basis: "configured", options: studioModels["studio-gh"], allowCustom: false, error: err, optionsError: failures.studioOptions });
       } else {
-        const info: ModelInfo = { ...base, current: null, currentName: "Unavailable", basis: "configured", options: foundryOptions(depl), allowCustom: false };
+        const info: ModelInfo = { ...base, current: null, currentName: "Unavailable", basis: "configured", options: foundryModels, allowCustom: false, optionsError: failures.foundryOptions };
         infos.push(info);
         foundryReads.push(
           foundryGet(`/agents/${encodeURIComponent(d.ref!)}?api-version=v1`).then(
@@ -242,7 +223,7 @@ export async function readModels(sdkModels: { id: string; name: string }[], forc
   }
 
   // A read that hit an error is not cached, so the next request retries instead of repeating the failure.
-  if (!infos.some((i) => i.error)) cache = { at: Date.now(), value: infos };
+  if (!infos.some((i) => i.error || i.optionsError)) cache = { at: Date.now(), value: infos };
   return infos;
 }
 
@@ -271,32 +252,47 @@ export interface SetResult {
 
 const ID_RE = /^[A-Za-z0-9][\w.-]{0,63}$/;
 
-export async function setModel(req: SetRequest, log: (line: string) => void): Promise<SetResult> {
+export function requireModelOption(options: ModelOption[], model: string): ModelOption {
+  const option = options.find((m) => m.id === model);
+  if (!option) throw new Error("That model is not available for this harness. Refresh the models and choose an available model.");
+  return option;
+}
+
+export async function setModel(req: SetRequest, log: (line: string) => void, sdkModels?: () => Promise<{ id: string; name: string }[]>): Promise<SetResult> {
   const agent = getAgent(req.agentId);
   const dep = agent && deploymentsFor(agent).find((d) => d.runtime === req.runtime);
-  if (!agent || !dep?.ref) throw new Error("That agent has no cloud deployment on this platform. The SDK model is chosen in the chat header.");
-  if (!ID_RE.test(req.model)) throw new Error("A model identifier may contain only letters, digits, dots, dashes and underscores.");
-  if (req.provider && !/^(OpenAI|AzureOpenAI|Anthropic|GoogleVertexAI)$/.test(req.provider)) throw new Error("Unknown model provider.");
-  const ref = dep.ref;
+  if (!agent || !dep) throw new Error("That agent has no deployment on this platform.");
+  if (req.runtime !== "sdk" && !ID_RE.test(req.model)) throw new Error("A model identifier may contain only letters, digits, dots, dashes and underscores.");
   return serialized(async () => {
     try {
-      if (req.runtime === "foundry") return await setFoundry(req.agentId, ref, req.model, log);
-      if (req.runtime === "studio-gh") return await setGh(ref, req.model, log);
-      return await setStandard(ref, req.model, req.provider, log);
+      if (req.runtime === "sdk") {
+        if (!sdkModels) throw new Error("SDK model discovery is unavailable.");
+        const options = (await sdkModels()).map((m) => ({ ...m, verified: true }));
+        const option = req.model ? requireModelOption(options, req.model) : undefined;
+        log("Saving this agent's SDK model...");
+        writeModelChoice("sdk", req.agentId, req.model);
+        return { current: req.model, currentName: option?.name ?? "Copilot default", note: "Saved for this agent's new chats, comparisons and delegated sessions. Existing chats keep their model; start a new chat to use the change." };
+      }
+      const options = req.runtime === "foundry" ? await foundryCatalog() : (await studioCatalogs())[req.runtime];
+      const option = requireModelOption(options, req.model);
+      const ref = dep.ref!;
+      if (req.runtime === "foundry") return await setFoundry(req.agentId, ref, option, log);
+      const result = req.runtime === "studio-gh" ? await setGh(ref, option.id, log) : await setStandard(ref, option, log);
+      return { ...result, currentName: option.name, note: "The stored model was verified after publishing. Copilot Studio does not report which model serves a response. Start a new chat to use the change." };
     } finally {
       invalidateModels();
     }
   });
 }
 
-async function setFoundry(sourceId: string, name: string, model: string, log: (l: string) => void): Promise<SetResult> {
-  const existing = await foundryDeployments();
-  if (!existing.includes(model)) {
-    const d = FOUNDRY_DEPLOYABLE.find((x) => x.model === model);
-    if (!d) throw new Error(`There is no deployment named ${model} in the Foundry project, and this app cannot create one for it.`);
-    const { rg, account } = accountScope();
-    log(`Creating the ${model} deployment (Global Standard, ${FOUNDRY_CAPACITY}K tokens per minute)...`);
-    await sh(`az cognitiveservices account deployment create -g ${rg} -n ${account} --deployment-name ${model} --model-name ${d.model} --model-version ${d.version} --model-format OpenAI --sku-name GlobalStandard --sku-capacity ${FOUNDRY_CAPACITY}`, { timeout: 8 * 60_000 }).catch((e: Error & { stderr?: string }) => {
+async function setFoundry(sourceId: string, name: string, option: ModelOption, log: (l: string) => void): Promise<SetResult> {
+  const model = option.id;
+  if (option.deploy) {
+    const d = option.deploy;
+    if (![model, d.model, d.version, d.format, d.sku].every((v) => /^[\w.-]+$/.test(v)) || !Number.isSafeInteger(d.capacity) || d.capacity < 1) throw new Error("Foundry returned invalid deployment settings.");
+    const { rg, account } = foundryAccountScope();
+    log(`Creating the ${model} deployment (${d.sku}, capacity ${d.capacity})...`);
+    await sh(`az cognitiveservices account deployment create -g ${rg} -n ${account} --deployment-name ${model} --model-name ${d.model} --model-version ${d.version} --model-format ${d.format} --sku-name ${d.sku} --sku-capacity ${d.capacity}`, { timeout: 8 * 60_000 }).catch((e: Error & { stderr?: string }) => {
       throw new Error(`Could not create the ${model} deployment: ${(e.stderr || e.message).split("\n").find((l) => l.trim()) ?? "unknown error"}`);
     });
   }
@@ -311,7 +307,7 @@ async function setFoundry(sourceId: string, name: string, model: string, log: (l
   log("Reading the agent back...");
   const after = (await foundryGet(`/agents/${encodeURIComponent(name)}?api-version=v1`)).versions?.latest?.definition?.model as string | undefined;
   if (after !== model) throw new Error(`The agent still reports ${after ?? "no model"} after the change.`);
-  writeFoundryChoice(sourceId, model);
+  writeModelChoice("foundry", sourceId, model);
   return { current: model, currentName: model, note: "Takes effect on the next conversation. The response names the model that served it, which the Compare tab shows." };
 }
 
@@ -356,23 +352,24 @@ export async function changeGhSeries(schema: string, model: string, log: (l: str
   }
 }
 
-async function setStandard(schema: string, model: string, provider: string | undefined, log: (l: string) => void): Promise<SetResult> {
+async function setStandard(schema: string, option: ModelOption, log: (l: string) => void): Promise<SetResult> {
+  const { id: model, provider, studioKind } = option;
+  if (!studioKind) throw new Error("The catalog did not report the Standard model's type.");
   const work = mkdtempSync(join(tmpdir(), "tp-model-"));
   try {
     log("Cloning the agent...");
     await pacAsync(["copilot", "clone", "--bot", schema, "--output-dir", work]);
     const dir = join(work, readdirSync(work)[0]);
     const path = join(dir, "agent.mcs.yml");
-    const known = STANDARD_MODELS.find((m) => m.id === model);
-    writeFileSync(path, setHint(readFileSync(path, "utf8"), model, provider ?? known?.provider));
+    writeFileSync(path, setHint(readFileSync(path, "utf8"), model, provider, studioKind));
     log("Pushing the change...");
     await pacAsync(["copilot", "push", "--project-dir", dir]);
     log("Publishing...");
     await pacAsync(["copilot", "publish", "--bot", schema]);
     log("Reading the agent back...");
     const rows = await dv<{ value: { data: string }[] }>(`botcomponents?$select=data&$filter=schemaname eq '${schema}.gpt.default'`);
-    const after = readHint(String(rows.value[0]?.data)).hint;
-    if (after !== model) throw new Error(`The agent still reports ${after ?? "no model"} after the change.`);
+    const after = readHint(String(rows.value[0]?.data));
+    if (after.hint !== model || (after.kind ?? "CurrentModels") !== studioKind || (studioKind === "CurrentModels" && (after.provider ?? "OpenAI") !== (provider ?? "OpenAI"))) throw new Error(`The agent's model settings did not match ${model} after the change.`);
     return { current: model, currentName: friendlyName("studio", model), note: "Copilot Studio does not validate model identifiers and does not report the model that answers. Confirm the model in the agent's settings in Copilot Studio." };
   } finally {
     rmSync(work, { recursive: true, force: true });

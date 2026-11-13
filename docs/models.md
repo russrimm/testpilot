@@ -1,14 +1,14 @@
 # Models: which AI model each agent uses, and how to change it
 
-Every agent card, the agent header and the Compare tab show the model, labeled by how it is known. Cloud agents can be changed
-from the app.
+Every agent card, the agent header and the Compare tab show the model, labeled by how it is known. Open **Change model** on
+any agent to select independently from that harness's live catalog, review the impact and save the change.
 
 ## What each platform reports
 
 | Platform | Where the model lives | What the app shows | Can it be confirmed at run time? |
 |---|---|---|---|
-| Copilot SDK Agent | Chosen per chat with the **Model** selector (top right) before the first message; "Copilot default" if left alone | The selection | The session was started with it |
-| Standard Harness Agent | `aISettings.model.modelNameHint` (and `provider`) in the agent's GPT component | The stored value, read live from Dataverse | **No.** Copilot Studio does not report the model in its responses |
+| Copilot SDK Agent | Saved per agent in `config/models.json`; "Copilot default" if unset | The saved default, or the model locked to an open chat | The session was started with it |
+| Standard Harness Agent | `aISettings.model.modelNameHint`, its model-kind discriminator, and `provider` when applicable | The stored value, read live from Dataverse | **No.** Copilot Studio does not report the model in its responses |
 | Microsoft Copilot Harness Agent | `series` in the agent's settings | The stored value, read live from Dataverse | **No.** Same |
 | Microsoft Foundry Agent | `model` in the agent definition, naming a deployment in the project | The deployment, read live from the Foundry API | **Yes.** Each response names the model that served it, and the Compare tab shows it as "Served by" |
 
@@ -17,36 +17,51 @@ and the others declined. That is why the app labels Studio models **configured**
 
 ## Flags the app raises
 
-- **⚠ Retirement.** GPT-5 Chat, which every Standard agent uses, **retires on 2026-11-12** (replacement: GPT-6 Luna, per
-  Microsoft's [model availability](https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/authoring-agent-model-availability)
-  page). After that date Copilot Studio falls back to its default model for agents that still reference it.
+- **⚠ Retirement.** A stored GPT-5 Chat reference warns about its 2026-11-12 retirement. Retired models are not offered for
+  new selections; choose a current model from the live catalog rather than guessing a replacement identifier.
+- **⚠ Discovery failure.** Catalog and authentication failures are shown explicitly. Use **Refresh models** after fixing
+  sign-in or configuration. The app does not replace a failed catalog with a short preset list.
 - **≠ Differs.** An agent whose model differs from the others on its platform. When this was added, Seismicity on the GitHub
   harness was on Claude Sonnet 5.5 (chosen in the Studio picker) and the other five on Claude Sonnet 4.6, so its benchmark
   results are not like for like with its siblings.
 
 ## Changing a model from the app
 
-Pick an agent card, open **Change model**, choose a model, **Review change**, then **Apply to the live agent**. The app shows
-progress, then reads the agent back and only reports success if the stored value matches.
+Pick an agent card, open **Change model**, choose a model, then **Review change**. Use **Save agent model** for SDK defaults
+or **Apply to the live agent** for a cloud deployment. The app shows progress, then reads cloud settings back and only
+reports success if the stored value matches.
 
 | Platform | What happens | Time |
 |---|---|---|
-| Standard | Clones the agent, edits the model hint, pushes, publishes | about 1 to 2 minutes |
+| SDK | Saves this agent's default for new chats, Compare runs and delegated specialist sessions | immediate |
+| Standard | Clones the agent, edits the model hint, kind and applicable provider, pushes, publishes | about 1 to 2 minutes |
 | Microsoft Copilot Harness | Clones the agent, edits `series`, pushes, publishes | about 1 to 2 minutes |
-| Foundry | Creates the model deployment if needed (Global Standard, 300K tokens per minute, billed per use), then creates a new agent version with the new model | under a minute, longer if a deployment is created |
+| Foundry | Creates the model deployment if needed (using the live catalog's version, format, pay-as-you-go SKU and default capacity), then creates a new agent version while preserving instructions and tools | under a minute, longer if a deployment is created |
 
-The change affects the live agent for everyone who uses it. One cloud change runs at a time.
+Cloud changes affect the live agent for everyone who uses it. Changes are serialized. SDK defaults are independent per
+agent, persist across server restarts, and do not reset existing sessions. Drafting a message does not lock a model:
+the saved default is selected on the first send. Use **New chat** to pick up a changed default.
 
 Options offered:
 
-- **Standard:** GPT-5 Chat and Claude Sonnet 4.6 (identifiers `GPT5Chat` and `Sonnet46`, documented by Microsoft or read from
-  agents here).
-- **Microsoft Copilot Harness:** Claude Sonnet 4.6 and Claude Sonnet 5.5 (`Sonnet46`, `claude-sonnet-5-5`, both read from agents here).
-- **Foundry:** the deployments in the project, plus GPT-5.4, GPT-5.4 nano and GPT-6 Luna, which are deployed on demand.
-- **Other (Studio only):** type the identifier Studio stores. **Copilot Studio does not validate it**: an invalid value
-  (`zz-not-a-model` was tested) is accepted and published without error, and may silently fall back to the default model. Use
-  the exact value you see stored after picking the model in Studio's own selector. This is also how to move off GPT-5 Chat
-  today: pick GPT-6 Luna on one agent in Studio, read the stored value, and enter it here for the rest.
+- **SDK:** the current Copilot SDK model catalog, excluding disabled or unconfigured policy entries, plus the Copilot default.
+- **Standard:** the environment's `modelSettings/v2?supportedBy=Default` catalog, joined with model-family metadata for the
+  correct YAML discriminator. Disabled and retired models are excluded.
+- **Microsoft Copilot Harness:** the separate `supportedBy=CLI` catalog. The exact `modelSeries` is used, not an SDK-style
+  identifier inferred from the display name. Preview labels and provider data-retention notices appear before applying.
+- **Foundry:** existing successful deployments of Responses/Agent Service-capable models, plus deployable default versions
+  discovered in the account's model catalog. Non-agent, retired, expired and non-pay-as-you-go choices are excluded. The
+  review shows the SKU, capacity and cost caveat before any deployment is created.
+
+The Studio regional endpoint is resolved through the environment's Business Application Platform metadata, using Azure CLI
+authentication. Set `STUDIO_ENVIRONMENT_ID` and `STUDIO_TENANT_ID` and sign in to the appropriate directory with Azure CLI.
+Foundry discovery uses the account in `foundry-harness/.azure`.
+
+The server refreshes the relevant catalog before every change and rejects unknown identifiers before saving or publishing.
+There is no arbitrary-identifier input: Studio can accept invalid IDs and silently fall back, so accepting any typed string
+is unsafe. External providers can still require administrator consent or provider terms; the catalog is not proof of consent.
+Foundry also validates harness/tool compatibility, and deployment can fail because of quota or policy. These errors are
+shown rather than reported as success. A deployment created before a later agent-version failure remains in the account.
 
 ## Cost follows the model
 
@@ -55,13 +70,17 @@ confirmed price in the app, so for any other Foundry model the dollar figure sho
 Studio costs are credit-based and do not depend on the model in this app's estimates, but the real charge can: see
 [cost.md](cost.md).
 
-## Keeping a Foundry choice
+## Keeping model choices
 
-A model chosen in the app is saved to `config/models.json`, and `npm run harness:generate` writes it into
+A model chosen in the app is saved to `config/models.json` under `sdk` or `foundry`, keyed by agent ID. SDK sessions read the
+saved default when they start; changing Mission Control's model does not override its specialists' defaults.
+For Foundry, `npm run harness:generate` writes the saved choice into
 `foundry-harness/azure.yaml`, so a later `azd deploy` does not revert it. Studio agents are not regenerated from files: their
 live settings are the source of truth and `npm run studio:gh` and `npm run studio:mcp` leave the model alone.
 
 ## API
 
 - `GET /api/models/live` (add `?refresh=1` to skip the one-minute cache): every deployment's configured model, options and flags.
-- `POST /api/models/set` with `{ agentId, runtime, model, provider? }`: streams `log`, then `done` or `error` events.
+- `POST /api/models/set` with `{ agentId, runtime, model }`: streams `log`, then `done` or `error` events. Use `runtime: "sdk"`
+  and `model: ""` to restore the Copilot default for that agent. Cloud providers and model types come from the catalog,
+  not caller-supplied values.

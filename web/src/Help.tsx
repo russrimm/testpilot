@@ -11,7 +11,7 @@ export function Help() {
           <ol>
             <li>Open <strong>Agents</strong>, filter by industry or agent type, and select a card. Each card represents one deployed agent.</li>
             <li>Try a sample prompt or ask your own question. Expand tool steps to see the live data behind the answer.</li>
-            <li>For Copilot SDK agents, choose a model before sending your first message. Use <strong>New chat</strong> to change it later. Copilot Studio agents may require sign-in.</li>
+            <li>Open <strong>Change model</strong> on any agent to choose from its harness's live catalog and review the change. SDK defaults are saved per agent; use <strong>New chat</strong> to apply one to a fresh conversation. Copilot Studio agents may require sign-in.</li>
             <li>Switch cards without losing your conversations. Replies keep streaming while you browse.</li>
           </ol>
           <p>Use <strong>Compare</strong> to ask an agent's platforms the same question and compare answers and costs. Open <strong>Monitoring</strong> for live health, latency, usage, and tool errors.</p>

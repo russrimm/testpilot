@@ -1,9 +1,12 @@
 // Unit tests for the model feature: reading and editing stored model settings, retirement warnings, naming, the GitHub harness change flow and pac failure messages.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changeGhSeries, friendlyName, readHint, setHint, setSeries, warningFor } from "../server/models.js";
+import { changeGhSeries, friendlyName, readConfig, readHint, requireModelOption, setHint, setModel, setSeries, warningFor, writeModelChoice } from "../server/models.js";
+import { foundryOptions, studioOptions, type FoundryModel, type StudioModel, type StudioModelFamily } from "../server/modelCatalogs.js";
 import { describePacFailure } from "../server/pac.js";
+import { ConversationManager } from "../server/sessions.js";
 
 /** A pac stand-in that, like the real one, refuses pull and push outside a workspace that has its .mcs sync state. */
 function fakePac(settings: string) {
@@ -29,6 +32,119 @@ function fakePac(settings: string) {
 }
 
 const tests: [string, () => void | Promise<void>][] = [
+  ["Studio catalogs preserve harness-specific identifiers and exclude disabled, unsupported and retired models", () => {
+    const shared: StudioModel = { modelHint: "hint-1", modelSeries: "series-1", modelDisplayName: "Shared", supportedBy: ["Default", "CLI"], provider: "Anthropic", sortOrder: 2 };
+    const rows: StudioModel[] = [
+      shared,
+      { ...shared, modelHint: "retired", retirementDate: "2020-01-01" },
+      { ...shared, modelHint: "disabled", isEnabled: false },
+      { ...shared, modelHint: "blocked" },
+      { ...shared, modelHint: "other-harness", supportedBy: ["Voice"] },
+      { ...shared, modelHint: "reasoning", modelDisplayName: "Reasoning", supportedBy: ["Default"], sortOrder: 1 },
+      { ...shared, modelHint: "cli-hint", modelSeries: "gpt-6-1-sol", modelDisplayName: "GPT 6.1 Sol", supportedBy: ["CLI"] },
+    ];
+    const families: StudioModelFamily[] = [
+      { modelHint: "hint-1", modelFamily: "ProductionModels", isEnabled: true },
+      { modelHint: "reasoning", modelFamily: "ReasoningPreviewModels", isEnabled: true },
+      { modelHint: "blocked", modelFamily: "ProductionModels", isEnabled: false },
+    ];
+    assert.deepEqual(studioOptions(rows, "Default", families).map((m) => [m.id, m.studioKind, m.provider]), [
+      ["reasoning", "ReasoningPreviewModels", "Anthropic"], ["hint-1", "CurrentModels", "Anthropic"],
+    ]);
+    assert.deepEqual(studioOptions(rows.filter((r) => r.modelHint !== "blocked"), "CLI").map((m) => m.id), ["series-1", "gpt-6-1-sol"]);
+    assert.throws(() => studioOptions([shared], "Default"), /did not report the model type/);
+    assert.throws(() => studioOptions([shared], "Default", [{ ...families[0], modelFamily: "UnknownModels" }]), /unsupported model type/);
+  }],
+  ["Studio catalogs show provider-retention notices without leaking the metadata envelope into the UI", () => {
+    const row: StudioModel = {
+      modelHint: "fable", modelSeries: "fable-5", modelDisplayName: "Fable 5", supportedBy: ["CLI"], publicStatus: "Preview",
+      modelDescription: 'Deep reasoning [#MODELMETA:v1#] {"badge":"warning","notice":{"text":"Your prompts and responses are retained by the provider."}}',
+    };
+    const option = studioOptions([row], "CLI")[0];
+    assert.match(option.note!, /Preview.*Deep reasoning.*prompts and responses are retained/);
+    assert.doesNotMatch(option.note!, /MODELMETA|"badge"/);
+  }],
+  ["Foundry discovers response-capable agent models, preserves deployment aliases and uses the catalog's SKU and format", () => {
+    const model: FoundryModel = {
+      name: "model-a", version: "2026-01-01", format: "OpenAI", isDefaultVersion: true,
+      capabilities: { responses: "true", agentsV2: "true" },
+      skus: [{ name: "GlobalStandard", capacity: { default: 10 } }],
+    };
+    const models: FoundryModel[] = [
+      model, { ...model, name: "model-b", format: "Microsoft", skus: [{ name: "Standard", capacity: { default: 5 } }] },
+      { ...model, name: "retired", deprecation: { inference: "2020-01-01" } },
+      { ...model, name: "deprecated", lifecycleStatus: "Deprecated" },
+      { ...model, name: "embedding", capabilities: { embeddings: "true" } },
+      { ...model, name: "audio", capabilities: { responses: "true" } },
+      { ...model, name: "no-sku", skus: [] },
+      { ...model, name: "expired-sku", skus: [{ name: "GlobalStandard", deprecationDate: "2020-01-01" }] },
+      { ...model, name: "collision" },
+      { ...model, name: "old-version", isDefaultVersion: false },
+    ];
+    const options = foundryOptions([
+      { name: "custom-alias", properties: { provisioningState: "Succeeded", model: { name: model.name, version: model.version, format: model.format } } },
+      { name: "old-but-deployed", properties: { provisioningState: "Succeeded", model: { name: "old-version", version: model.version, format: model.format } } },
+      { name: "collision", properties: { provisioningState: "Failed", model: { name: "collision", version: model.version, format: model.format } } },
+    ], models);
+    assert.deepEqual(options.map((m) => m.id), ["custom-alias", "old-but-deployed", "model-a", "model-b"]);
+    assert.equal(options[0].deploy, undefined);
+    assert.deepEqual(options[3].deploy, { model: "model-b", version: "2026-01-01", format: "Microsoft", sku: "Standard", capacity: 5 });
+    assert.match(options[3].note!, /billed per use.*quota.*compatibility/i);
+  }],
+  ["Model changes reject identifiers outside the harness catalog before saving or publishing", async () => {
+    const options = [{ id: "gpt-6-1-sol", name: "Studio Sol", verified: true }];
+    assert.equal(requireModelOption(options, "gpt-6-1-sol"), options[0]);
+    assert.throws(() => requireModelOption(options, "gpt-6.1-sol"), /not available for this harness/);
+    await assert.rejects(setModel({ agentId: "grid-market-analyst", runtime: "sdk", model: "invented" }, () => {}, async () => options), /not available for this harness/);
+  }],
+  ["SDK defaults persist independently per agent without overwriting Foundry choices; malformed config is not silently discarded", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tp-model-config-"));
+    const path = join(dir, "models.json");
+    try {
+      assert.deepEqual(readConfig(path), {});
+      writeModelChoice("foundry", "grid-market-analyst", "existing-deployment", path);
+      writeModelChoice("sdk", "grid-market-analyst", "model-a", path);
+      writeModelChoice("sdk", "seismicity-monitor", "model-b", path);
+      assert.deepEqual(readConfig(path), { foundry: { "grid-market-analyst": "existing-deployment" }, sdk: { "grid-market-analyst": "model-a", "seismicity-monitor": "model-b" } });
+      writeModelChoice("sdk", "grid-market-analyst", "", path);
+      assert.equal(readConfig(path).sdk?.["seismicity-monitor"], "model-b");
+      writeFileSync(path, "{broken");
+      assert.throws(() => writeModelChoice("sdk", "grid-market-analyst", "model-a", path), SyntaxError);
+      assert.equal(readFileSync(path, "utf8"), "{broken");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }],
+  ["SDK defaults apply to new direct, Compare and delegated sessions, while open sessions (including platform default) keep their model", async () => {
+    const defaults: Record<string, string> = { "grid-market-analyst": "model-a", "seismicity-monitor": "model-b" };
+    const opened: (string | undefined)[] = [];
+    let disconnected = 0;
+    const manager = new ConversationManager({
+      start: async () => {}, stop: async () => [],
+      listModels: async () => [], getAuthStatus: async () => ({ isAuthenticated: true }),
+      createSession: async (config) => {
+        opened.push(config?.model);
+        return { on: () => () => {}, abort: async () => {}, sendAndWait: async () => undefined, disconnect: async () => { disconnected++; } };
+      },
+    }, (agentId) => defaults[agentId] || undefined);
+    const chat = (id: string, agentId: string) => manager.chat(id, agentId, "question", undefined, () => {}, new AbortController().signal);
+    try {
+      await chat("direct", "grid-market-analyst");
+      await chat("other-agent", "seismicity-monitor");
+      await chat("platform-default", "github-triage");
+      defaults["grid-market-analyst"] = "model-new";
+      defaults["github-triage"] = "model-new";
+      await chat("direct", "grid-market-analyst");
+      await chat("platform-default", "github-triage");
+      assert.deepEqual(opened, ["model-a", "model-b", undefined]);
+      assert.equal(disconnected, 0, "changing a default must not discard conversation history");
+      await chat("compare-new", "grid-market-analyst");
+      await manager.consult("grid-market-analyst", "question", "mission-control");
+      assert.deepEqual(opened, ["model-a", "model-b", undefined, "model-new", "model-new"]);
+    } finally {
+      await manager.shutdown();
+    }
+  }],
   ["GitHub harness: the change runs on a clone with sync state, never pulls the committed workspace", async () => {
     const fake = fakePac("agentSettings:\n    model:\n      series: Sonnet46\n");
     const logs: string[] = [];
@@ -83,6 +199,17 @@ const tests: [string, () => void | Promise<void>][] = [
   ["Standard: preserves CRLF line endings", () => {
     const out = setHint("aISettings:\r\n  model:\r\n    modelNameHint: GPT5Chat\r\n", "Sonnet46", "Anthropic");
     assert.ok(!/[^\r]\n/.test(out));
+  }],
+  ["Standard: reasoning and preview kinds replace production-only settings, preserve nested summarization, and clear on return to production", () => {
+    const yaml = "aISettings:\n  model:\n    modelNameHint: GPT56Chat\n    provider: OpenAI\n    apiType: Chat\n    connection:\n      name: old\n    summarization:\n      provider: Anthropic\n      enabled: true\n";
+    const reasoning = setHint(yaml, "GPT5Reasoning", "OpenAI", "ReasoningPreviewModels");
+    assert.deepEqual(readHint(reasoning), { hint: "GPT5Reasoning", provider: undefined, kind: "ReasoningPreviewModels" });
+    assert.doesNotMatch(reasoning, / {4}provider: OpenAI|apiType:|connection:|name: old/);
+    assert.match(reasoning, /summarization:\n {6}provider: Anthropic\n {6}enabled: true/);
+    const production = setHint(reasoning, "Sonnet46", "Anthropic", "CurrentModels");
+    assert.equal(readHint(production).hint, "Sonnet46");
+    assert.doesNotMatch(production, /kind: Reasoning/);
+    assert.match(production, / {4}provider: Anthropic/);
   }],
   ["GPT-5 Chat warns before and after its 2026-11-12 retirement, others do not", () => {
     assert.match(warningFor("studio", "GPT5Chat", new Date("2026-11-11T12:00:00Z"))!, /retires on 2026-11-12/);

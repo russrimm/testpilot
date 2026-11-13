@@ -75,8 +75,10 @@ See [docs/mcp.md](docs/mcp.md); verify with `npm run mcp:test`.
 
 **Models:** every card shows which AI model that agent uses (read live from each platform, labeled configured or
 confirmed), with warnings for a retiring model (GPT-5 Chat on the Standard agents retires 2026-11-12) and for agents whose
-model differs from their siblings. The Copilot SDK model is chosen per chat; the Standard, GitHub-harness and Foundry agents can
-be changed from the app after a review step. See [docs/models.md](docs/models.md).
+model differs from their siblings. Open **Change model** on any agent to select from its harness's live catalog after a review
+step. SDK choices are saved independently per agent for new chats, Compare and delegated specialist sessions; existing chats
+keep their model. Studio uses environment catalogs, and Foundry discovers eligible account models and deployments rather than
+a fixed list. See [docs/models.md](docs/models.md).
 
 ## Run
 

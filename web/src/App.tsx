@@ -34,7 +34,6 @@ export function App() {
     return () => clearInterval(id);
   }, []);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
-  const [models, setModels] = useState<{ id: string; name: string }[]>([]);
   const live = useLiveModels();
   const [status, setStatus] = useState<{ ok: boolean; error?: string } | null>(null);
   const [studio, setStudio] = useState<StudioStatus>({ configured: false, signedIn: false });
@@ -43,17 +42,14 @@ export function App() {
   const [filter, setFilter] = useState<Vertical | "all">("all");
   const [typeFilter, setTypeFilter] = useState<Runtime | "all">("all");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [model, setModel] = useState("");
 
   // Conversations live here, not in the Chat component, so they survive clicking to another agent and back. A chat
   // continues streaming in the background while another card is selected. They are cleared only by "New chat".
   const chatsRef = useRef<Record<string, ChatState>>({});
   const aborts = useRef(new Map<string, AbortController>());
-  const modelRef = useRef(model);
-  modelRef.current = model;
   const [, rerender] = useState(0);
   const patch = (key: string, fn: (c: ChatState) => ChatState) => {
-    chatsRef.current = { ...chatsRef.current, [key]: fn(chatsRef.current[key] ?? blankChat(modelRef.current)) };
+    chatsRef.current = { ...chatsRef.current, [key]: fn(chatsRef.current[key] ?? blankChat("")) };
     rerender((n) => n + 1);
   };
   const patchLast = (key: string, fn: (m: ChatMessage) => ChatMessage) =>
@@ -62,15 +58,16 @@ export function App() {
   const sendMessage = async (key: string, agentId: string, runtime: Runtime, text: string) => {
     const cur = chatsRef.current[key];
     if (!text.trim() || cur?.busy) return;
-    patch(key, (c) => ({ ...c, draft: "", busy: true, messages: [...c.messages, { role: "user", text, tools: [] }, { role: "assistant", text: "", tools: [] }] }));
+    const defaultModel = modelOf(live.models, agentId, runtime)?.current ?? "";
+    patch(key, (c) => ({ ...c, model: c.messages.length ? c.model : defaultModel, draft: "", busy: true, messages: [...c.messages, { role: "user", text, tools: [] }, { role: "assistant", text: "", tools: [] }] }));
     const chat = chatsRef.current[key];
     const ac = new AbortController();
     aborts.current.set(key, ac);
     // After "New chat" replaces the conversation, a late event from the old stream must not touch the new one.
-    const live = () => chatsRef.current[key]?.conversationId === chat.conversationId;
+    const isCurrent = () => chatsRef.current[key]?.conversationId === chat.conversationId;
     try {
       for await (const ev of streamChat({ conversationId: chat.conversationId, agentId, message: text, model: chat.model, runtime }, ac.signal)) {
-        if (!live()) break;
+        if (!isCurrent()) break;
         if (ev.type === "delta") patchLast(key, (m) => ({ ...m, text: m.text + ev.text }));
         else if (ev.type === "tool_start") patchLast(key, (m) => ({ ...m, tools: [...m.tools, { id: ev.id, name: ev.name, args: ev.args, status: "running" }] }));
         else if (ev.type === "tool_end") patchLast(key, (m) => ({ ...m, tools: m.tools.map((t) => (t.id === ev.id ? { ...t, status: ev.success ? "ok" : "error", result: ev.result } : t)) }));
@@ -78,10 +75,10 @@ export function App() {
         else if (ev.type === "stats") patchLast(key, (m) => ({ ...m, stats: ev.stats }));
       }
     } catch (e) {
-      if (!ac.signal.aborted && live()) patchLast(key, (m) => ({ ...m, error: (e as Error).message }));
+      if (!ac.signal.aborted && isCurrent()) patchLast(key, (m) => ({ ...m, error: (e as Error).message }));
     } finally {
       if (aborts.current.get(key) === ac) aborts.current.delete(key);
-      if (live()) patch(key, (c) => ({ ...c, busy: false }));
+      if (isCurrent()) patch(key, (c) => ({ ...c, busy: false }));
     }
   };
 
@@ -89,7 +86,7 @@ export function App() {
     const old = chatsRef.current[key];
     aborts.current.get(key)?.abort();
     if (old) void fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversationId: old.conversationId }) });
-    chatsRef.current = { ...chatsRef.current, [key]: blankChat(modelRef.current) };
+    chatsRef.current = { ...chatsRef.current, [key]: blankChat("") };
     rerender((n) => n + 1);
   };
 
@@ -97,7 +94,6 @@ export function App() {
 
   useEffect(() => {
     fetch("/api/agents").then((r) => r.json()).then(setAgents).catch(() => setStatus({ ok: false, error: "Cannot reach server" }));
-    fetch("/api/models").then((r) => r.json()).then((d) => setModels(d.models ?? []));
     fetch("/api/status").then((r) => r.json()).then(setStatus).catch(() => {});
     void refreshStudio();
   }, [refreshStudio]);
@@ -137,13 +133,12 @@ export function App() {
   const selected = entries.find((e) => e.key === selectedKey) ?? null;
   const runtime: Runtime = selected?.deployment.runtime ?? "sdk";
   const activeChat = selected ? chatsRef.current[selected.key] : undefined;
-  // The model is fixed for the life of a chat; change it by starting a new chat.
-  const modelLocked = !!activeChat && activeChat.messages.length > 0;
   const selectedModel = selected ? modelOf(live.models, selected.agent.id, runtime) : undefined;
-  // What the SDK chat for a card will use: the model fixed for that chat, else the header selection.
+  // Drafting does not lock a model. Resolve the saved per-agent default at the first send.
   const sdkChoice = (key: string) => {
-    const id = chatsRef.current[key]?.messages.length ? chatsRef.current[key].model : model;
-    return id ? models.find((m) => m.id === id)?.name ?? id : "Copilot default";
+    const info = modelOf(live.models, key.split("|")[0], "sdk");
+    const id = chatsRef.current[key]?.messages.length ? chatsRef.current[key].model : info?.current;
+    return id ? info?.options.find((m) => m.id === id)?.name ?? id : "Copilot default";
   };
 
   return (
@@ -162,19 +157,12 @@ export function App() {
           {(runtime === "studio" || runtime === "studio-gh") && studio.configured && (studio.signedIn
             ? <span className="pill ok" title={studio.user}>Signed in</span>
             : <button className="signin" onClick={signIn} disabled={signingIn}>{signingIn ? "Check your browser…" : "Sign in to Copilot Studio"}</button>)}
-          {runtime === "sdk" ? (
-            <label>
-              Model
-              <select value={modelLocked ? activeChat!.model : model} onChange={(e) => setModel(e.target.value)} disabled={modelLocked} title={modelLocked ? "Start a new chat to change the model" : undefined}>
-                <option value="">Default</option>
-                {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
-            </label>
-          ) : <ModelLine info={selectedModel} loading={live.loading} />}
+          <ModelLine info={selectedModel} loading={live.loading} sdkChoice={selected && runtime === "sdk" ? sdkChoice(selected.key) : undefined} />
           <span className={`pill ${status?.ok ? "ok" : "bad"}`} title={status?.error}>{status ? (status.ok ? "Copilot connected" : "Copilot not ready") : "…"}</span>
         </div>
       </header>
       {signInError && <div className="banner bad">⚠ {signInError}</div>}
+      {live.error && <div className="banner bad">Model discovery failed: {live.error} <button type="button" onClick={() => void live.refresh(true)}>Refresh models</button></div>}
       {view === "help" ? <Help /> : view === "monitor" ? <Monitor /> : view === "compare" ? <Compare agents={agents} studioReady={studio.signedIn} models={live.models} /> : (
       <>
       <div className="banner">Live data: agents query NYISO, NOAA/NWS, USGS, Open-Meteo, GitHub, Microsoft MSRC, CISA and FIRST.org in real time. Nothing is simulated; analysis is informational, not operational or financial advice.</div>
@@ -215,7 +203,7 @@ export function App() {
               key={selected.key}
               agent={selected.agent}
               runtime={runtime}
-              chat={activeChat ?? blankChat(model)}
+              chat={activeChat ?? blankChat("")}
               modelInfo={selectedModel}
               onModelChanged={() => void live.refresh(true)}
               studioReady={studio.signedIn}
@@ -272,6 +260,7 @@ function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, on
             : agent.tools.map((t) => <span key={t.name} className="chip" title={t.description}>{t.name}</span>)}
         </div>
         {modelInfo && <ModelPanel info={modelInfo} onChanged={onModelChanged} />}
+        {runtime === "sdk" && messages.length > 0 && <p className="model-note muted small">This chat uses {chat.model || "Copilot default"}. Start a new chat to use a changed agent default.</p>}
       </div>
       <div className="messages">
         {studioUnavailable
