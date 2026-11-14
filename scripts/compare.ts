@@ -46,7 +46,7 @@ const sections = AGENTS.map((agent) => {
 
 const md = `# Platform comparison results
 
-Generated ${stamp} by \`npm run compare\`: each agent was asked its fixed question ${runs} times, every deployment at the same moment, and each answer was checked against the public source (USGS, CISA KEV, NWS) by \`server/compare.ts\`. The checks are heuristic; read the per-run notes in \`compare-results.json\`.
+Generated ${stamp} by \`npm run compare\`: each agent was asked its complete default prompt (original question plus two agent-specific questions) ${runs} times, every deployment at the same moment. Only the original source check (USGS count, CISA KEV IDs or NWS alert names) was scored by \`server/compare.ts\`; the added questions were not independently validated. The checks are heuristic; read the per-run notes in \`compare-results.json\`.
 
 Cost basis: **measured** = reported by the service; **calculated** = reported tokens x published price; **estimated** = rate card applied to something the service does not report; **unknown** = no usage reported. Only the Copilot SDK figure is the service's own measurement.
 

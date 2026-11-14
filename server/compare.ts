@@ -14,7 +14,7 @@ export interface Verdict {
 const DECLINE = /\b(unable to|cannot|can't|could not|couldn't|not able to|did not find|didn't find|don't have|do not have|no verified|not available to me|i will not (estimate|fabricate))\b/i;
 
 interface Check {
-  /** The fixed question every platform is asked in compare mode. */
+  /** The original question covered by this source check, before follow-up questions are appended. */
   question: string;
   run(answer: string): Promise<Verdict>;
 }
@@ -109,8 +109,36 @@ const checks: Record<string, Check> = {
   },
 };
 
-/** The question every deployment is asked in compare mode. */
-export const compareQuestion = (agent: Pick<AgentDefinition, "id" | "samplePrompts">) => checks[agent.id]?.question ?? agent.samplePrompts[0];
+const additionalQuestions: Record<string, readonly [string, string]> = {
+  "seismicity-monitor": [
+    "For that same Permian Basin M2+ catalog window, how do counts vary by magnitude band (M2-3, M3-4, M4-5 and M5+)?",
+    "How does activity in that window compare across seven-day buckets, identifying any incomplete bucket and catalog truncation before interpreting the trend?",
+  ],
+  "zero-day-triage": [
+    "For only those same three CVEs, what remediation actions and due dates does CISA specify?",
+    "What are the latest FIRST EPSS probabilities and percentiles for those same three CVEs, with the score date and an explanation of how probability differs from confirmed exploitation?",
+  ],
+  "field-weather-advisor": [
+    "Which hours in Midland's next 24-hour NWS forecast cross the field-work screening thresholds for thunderstorms, wind, heat or cold, with local times and supporting forecast values?",
+    "Based on that forecast, which window merits the fewest weather-related restrictions for a crane lift, and what must the site lead still verify under site procedures before authorizing work?",
+  ],
+  "grid-market-analyst": [
+    "How have N.Y.C. prices changed over the last 12 hours, including hourly mean, minimum and maximum prices and any spikes?",
+    "What is the latest actual load in each NYISO zone, which zone has the largest share of total load, and how do the load and price interval timestamps align?",
+  ],
+  "renewable-forecaster": [
+    "For the same Phoenix site and 48-hour horizon, how do daily mean wind capacity factors compare with solar, and when are both resources low at the same time?",
+    "For a hypothetical 50 MW solar plant at that site, what indicative hourly peak output in MW and total energy in MWh follow from those solar capacity factors, and which generic model assumptions limit the estimate?",
+  ],
+  "github-triage": [
+    "What do the full issue details and available discussion of the highest-urgency issue reveal about reproduction steps, affected versions and missing evidence?",
+    "Which other open issues in github/copilot-sdk appear to duplicate that highest-urgency issue after a targeted search, with links and shared symptoms or an explicit statement that no likely duplicates were found?",
+  ],
+};
+
+/** The complete default prompt shared by the Compare UI, API and benchmark runner. */
+export const compareQuestion = (agent: Pick<AgentDefinition, "id" | "samplePrompts">) =>
+  [checks[agent.id]?.question ?? agent.samplePrompts[0], ...(additionalQuestions[agent.id] ?? [])].join("\n\n");
 
 export const hasCheck = (agentId: string) => agentId in checks;
 
@@ -119,7 +147,8 @@ export async function verdictFor(agentId: string, answer: string): Promise<Verdi
   if (!check) return { status: "unchecked", note: "No independent source check is defined for this agent.", truth: "" };
   if (!answer.trim()) return { status: "wrong", note: "No answer was returned.", truth: "" };
   try {
-    return await check.run(answer);
+    const verdict = await check.run(answer);
+    return { ...verdict, note: `Only the original source check is scored; additional questions are not independently validated. ${verdict.note}` };
   } catch (e) {
     return { status: "unchecked", note: `The source check failed: ${(e as Error).message}`, truth: "" };
   }

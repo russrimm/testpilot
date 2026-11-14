@@ -188,6 +188,15 @@ usage it reports, authoring model, model control, sign-in, and where users reach
 - **Weather:** the NWS active alerts for the Midland point. If there are none, an answer that asserts a live advisory,
   warning or watch is wrong.
 
+Each default Compare prompt retains its original question and appends exactly two distinct, agent-specific questions:
+magnitude bands and weekly buckets for Seismicity; CISA remediation and EPSS for Zero-Day; hourly hazards and lift-window
+screening for Weather; price history and zonal load for Grid; wind/solar overlap and plant-output estimates for Renewable;
+and issue-detail inspection and duplicate search for GitHub. All deployments receive the same complete prompt, sourced
+from `server/compare.ts` by both the UI and benchmark runner. Mission Control is SDK-only and is not offered on Compare.
+Prompts remain editable, and **Use the default prompt** restores the complete prompt; edits disable the accuracy check.
+
+The two added questions are **not independently validated**. The existing checks above still inspect the whole answer,
+not separately parsed subanswers, and do not validate every part of the original question (such as the largest earthquake).
 These are string heuristics with unit tests (`npm test`), not a judge model. Treat a verdict as a prompt to read the answer,
 especially "wrong" on the weather check. Agents without a source check (GitHub, Grid, Renewable) still get time, steps and cost.
 
