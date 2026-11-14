@@ -1,0 +1,15 @@
+{
+  "duration": 10,
+  "assertions": [
+    { "kind": "appearsBy", "selector": "#latency-title", "bySec": 0 },
+    { "kind": "staysInFrame", "selector": "#latency-msrc .source-value" },
+    { "kind": "staysInFrame", "selector": "#latency-nyiso .source-value" },
+    { "kind": "staysInFrame", "selector": "#latency-usgs .source-value" },
+    { "kind": "staysInFrame", "selector": "#latency-nws .source-value" },
+    { "kind": "staysInFrame", "selector": "#latency-openmeteo .source-value" },
+    { "kind": "staysInFrame", "selector": "#latency-kev .source-value" },
+    { "kind": "staysInFrame", "selector": "#latency-epss .source-value" },
+    { "kind": "staysInFrame", "selector": "#latency-github .source-value" },
+    { "kind": "keepsMoving", "withinSelector": "#latency-chart", "maxStaticSec": 2 }
+  ]
+}

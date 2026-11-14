@@ -11,3 +11,8 @@ data/
 .agents/
 .impeccable/
 *.log
+
+# HyperFrames caches/history are local; editable source and final media are committed.
+media/data-sources/.hyperframes/
+media/data-sources/.output/
+media/data-sources/.thumbnails/

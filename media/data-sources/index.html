@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[{"id":"title","type":"string","label":"Title","default":"Data Sources"},{"id":"slate","type":"color","label":"Dark slate","default":"#171d25"},{"id":"accent","type":"color","label":"Highest latency","default":"#e8c77a"}]'>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=688, height=496" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      html, body { width: 688px; height: 496px; overflow: hidden; background: #171d25; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="688" data-height="496" data-fps="30">
+      <div id="latency" class="clip" data-composition-id="latency" data-composition-src="compositions/latency.html" data-start="0" data-duration="10" data-width="688" data-height="496" data-track-index="0" data-track-kind="graphics"></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines.main = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>
