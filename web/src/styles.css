@@ -123,6 +123,34 @@ header h1 span { display: none; color: var(--muted); font-weight: 400; font-size
 .panel td { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--panel-2); vertical-align: top; }
 .panel table.models { margin-top: 14px; }
 
+.data-sources-panel { overflow-x: hidden; }
+.data-sources-panel > .muted { line-height: 1.5; }
+.source-table-scroll { overflow-x: auto; }
+.source-latency { margin: 0 0 18px; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+.source-latency figcaption { display: flex; flex-direction: column; gap: 5px; font-size: 0.78rem; line-height: 1.5; color: var(--muted); }
+.source-latency figcaption strong { color: var(--text); font-size: 0.85rem; }
+.source-latency-values { list-style: none; margin: 16px 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.source-latency-values li { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(40px, 1.4fr) 100px; gap: 12px; align-items: center; font-size: 0.82rem; }
+.source-latency-values strong { font-variant-numeric: tabular-nums; font-size: 0.78rem; font-weight: 500; }
+.source-latency-track { height: 2px; background: var(--border); }
+.source-latency-track > span { display: block; height: 4px; background: #8294aa; margin-top: -1px; border-right: 3px solid var(--text); }
+.source-latency-values .slowest .source-latency-track > span { background: var(--warn); border-color: var(--warn); }
+.source-latency-values .slowest strong { color: var(--warn); }
+.source-latency-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.source-latency-actions button { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font-size: 0.78rem; }
+.source-latency-actions button:hover:not(:disabled) { border-color: var(--accent); }
+.source-latency-actions button:disabled { cursor: default; opacity: 0.6; }
+.source-latency-actions span { color: var(--muted); font-size: 0.75rem; }
+.source-latency-scroll { overflow-x: auto; margin: 12px 0; }
+.source-latency-video { display: block; width: 100%; min-width: 640px; height: auto; aspect-ratio: 688 / 496; }
+.source-latency-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 600px) {
+  .source-latency-values li { grid-template-columns: minmax(0, 1fr) 104px; gap: 8px; }
+  .source-latency-values li > span:first-child { grid-column: 1 / -1; }
+  .source-latency-values strong { text-align: right; }
+  .data-sources-panel .source-table-scroll table { min-width: 620px; }
+}
+
 .status { white-space: nowrap; font-weight: 600; }
 .status.good { color: var(--ok); }
 .status.warn { color: var(--warn); }

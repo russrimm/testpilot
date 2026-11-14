@@ -16,7 +16,7 @@
     "docs": "tsx scripts/docs.ts",
     "proof": "tsx scripts/proof.ts",
     "monitor:shot": "tsx scripts/monitor-shot.ts",
-    "test": "node --test scripts/setup-test.mjs && tsx scripts/monitor-test.ts && tsx scripts/compare-test.ts && tsx scripts/mcp-auth-test.ts && tsx scripts/deployments-test.ts && tsx scripts/models-test.ts && tsx scripts/studio-tools-test.ts",
+    "test": "node --test scripts/setup-test.mjs scripts/source-latency-test.mjs && tsx scripts/monitor-test.ts && tsx scripts/compare-test.ts && tsx scripts/mcp-auth-test.ts && tsx scripts/deployments-test.ts && tsx scripts/models-test.ts && tsx scripts/studio-tools-test.ts",
     "audit": "tsx scripts/audit.ts",
     "mcp": "tsx server/mcp-stdio.ts",
     "mcp:http": "tsx --env-file-if-exists=.env server/mcp-http.ts",

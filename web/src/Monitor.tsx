@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Metrics } from "../../server/telemetry";
 import { RUNTIME_LABEL } from "./api";
+import { SourceLatency } from "./SourceLatency";
 
 type Win = "15m" | "1h" | "24h" | "7d";
 const WINDOWS: { id: Win; label: string }[] = [
@@ -195,9 +196,12 @@ export function Monitor() {
           <div className="legend"><span className="sw ok" /> ok <span className="sw err" /> failed <span className="sw ab" /> aborted</div>
         </section>
 
-        <section className="panel">
-          <h3>Data sources <span className="muted">(health probes every 2 min)</span></h3>
-          <table>
+        <section className="panel data-sources-panel">
+          <h3>Data Sources</h3>
+          <SourceLatency />
+          <p className="muted">Live measurements below · health probes every 2 min · trend sparklines show measured history</p>
+          <div className="source-table-scroll" role="region" aria-label="Live data-source measurements" tabIndex={0}>
+          <table aria-label="Live data-source measurements">
             <thead><tr><th>Source</th><th>Status</th><th>Latency</th><th>Uptime</th><th>Trend</th><th>Agent calls</th></tr></thead>
             <tbody>
               {m.upstream.map((u) => (
@@ -217,6 +221,7 @@ export function Monitor() {
               </tr>
             </tbody>
           </table>
+          </div>
           {m.upstream.filter((u) => u.remaining !== null && u.limit !== null).map((u) => (
             <div key={u.id} className="quota">
               <span>{u.label} rate limit this hour</span>

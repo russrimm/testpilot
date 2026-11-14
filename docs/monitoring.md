@@ -38,6 +38,32 @@ with free calls. Open it from the **Monitoring** tab (or `http://127.0.0.1:3001/
 Status: **up** (last probe succeeded in under 5 s), **degraded** (last probe failed or was slow), **down** (the last two
 or more probes failed). Status is always shown with an icon and a word, not only a color.
 
+### Data Sources latency animation
+
+The Data Sources panel includes an **opt-in, silent 10-second animation** of a captured probe-latency snapshot.
+It is **not a live chart or measured latency history**: only the final values come from telemetry. The two
+overtakes are illustration, not historical events. Longer lines mean slower probes; amber identifies the
+**highest latency**, not the best-performing source. Data and labels settle at 8 seconds; only the highest-latency
+line's cap extends by 16 pixels and flares once during the final hold, returning to rest on frame 299.
+
+The snapshot was captured from the existing local `GET /api/metrics?window=1h` response at
+**2026-11-14 04:47:27.626 UTC**. The sanitized source, including each probe's own `lastCheckAt`, is
+[`media/data-sources/assets/latency.mjs`](../media/data-sources/assets/latency.mjs). No agent turns were generated.
+Final latencies: Microsoft MSRC 684 ms, NYISO 511 ms, USGS 445 ms, NOAA 325 ms, Open-Meteo 311 ms,
+CISA KEV 255 ms, FIRST.org EPSS 136 ms, GitHub 107 ms. The Copilot SDK check does not measure latency,
+so it is explicitly marked **Not measured**, never zero.
+
+The default view is a responsive, accessible static list of those captured values. Animation never starts on
+page load, never loops, and is disabled for reduced-motion preferences (including changes during playback).
+On narrow screens the video scrolls horizontally rather than shrinking its labels below a readable size.
+The original live table, status, uptime, history sparklines, agent-call counts, quotas, time-window controls and
+5-second polling remain separate and unchanged. Its measurements may differ from the captured snapshot.
+
+Editable HyperFrames source: [`media/data-sources`](../media/data-sources/).
+Video: [`web/public/media/data-sources-latency.mp4`](../web/public/media/data-sources-latency.mp4).
+The 688 x 496 composition fits the approximately 686 px content width measured in the existing 720 px
+desktop panel at a 1500 px viewport. See its [review](../media/data-sources/REVIEW.md) for reproduction and checks.
+
 ## Alert rules (all evaluated over the selected time window)
 
 | Condition | Warning | Critical | Minimum sample |

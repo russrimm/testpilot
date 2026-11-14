@@ -1,0 +1,117 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: var(--slate, #171d25); color: #e6edf3; font-family: Inter, sans-serif; }
+    #latency-title { position: absolute; left: 36px; top: 26px; font-size: 24px; font-weight: 700; }
+    #latency-subtitle { position: absolute; left: 36px; top: 60px; font-size: 14px; color: #a7b3c2; }
+    #latency-chart { position: absolute; inset: 0; width: 688px; height: 496px; }
+    .source-name, .source-value { fill: #e6edf3; font-size: 16px; }
+    .source-value { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; paint-order: stroke fill; stroke: #171d25; stroke-width: 8px; stroke-linejoin: round; }
+    .source-track { stroke: #2a3441; stroke-width: 2; }
+    .source-line { stroke: #8294aa; stroke-width: 5; stroke-linecap: butt; }
+    .source-cap { fill: #a7b3c2; }
+    #latency-msrc .source-line { stroke: var(--accent, #e8c77a); }
+    #latency-msrc .source-cap { fill: var(--accent, #e8c77a); }
+    #latency-footnote { position: absolute; left: 36px; top: 443px; font-size: 13px; line-height: 20px; color: #a7b3c2; }
+  </style>
+  <div id="root" data-composition-id="latency" data-width="688" data-height="496">
+    <h1 id="latency-title" class="clip" data-start="0" data-duration="10" data-var-text="title">Data Sources</h1>
+    <p id="latency-subtitle" class="clip" data-start="0" data-duration="10">Latest probe latency · ms · longer means slower</p>
+    <svg id="latency-chart" viewBox="0 0 688 496" role="img" aria-label="Animated captured probe latencies; illustrative motion, not history">
+      <g id="latency-msrc" class="clip" data-start="0" data-duration="10">
+        <text class="source-name" x="36" y="120">Microsoft MSRC</text>
+        <line class="source-track" x1="254" x2="524" y1="115" y2="115" />
+        <line class="source-line" x1="254" x2="254" y1="115" y2="115" />
+        <line id="latency-extension" x1="524" x2="524" y1="115" y2="115" stroke="#e8c77a" stroke-width="5" />
+        <circle id="latency-flare" cx="524" cy="115" r="13" fill="#fff3c4" opacity="0" />
+        <rect class="source-cap" x="252" y="108" width="4" height="14" />
+        <text class="source-value" x="284" y="120">0 ms</text>
+      </g>
+      <g id="latency-nyiso" class="clip" data-start="0" data-duration="10">
+        <text class="source-name" x="36" y="156">NYISO market files</text>
+        <line class="source-track" x1="254" x2="524" y1="151" y2="151" />
+        <line class="source-line" x1="254" x2="254" y1="151" y2="151" />
+        <rect class="source-cap" x="252" y="144" width="4" height="14" />
+        <text class="source-value" x="284" y="156">0 ms</text>
+      </g>
+      <g id="latency-usgs" class="clip" data-start="0" data-duration="10">
+        <text class="source-name" x="36" y="192">USGS Earthquakes</text>
+        <line class="source-track" x1="254" x2="524" y1="187" y2="187" />
+        <line class="source-line" x1="254" x2="254" y1="187" y2="187" />
+        <rect class="source-cap" x="252" y="180" width="4" height="14" />
+        <text class="source-value" x="284" y="192">0 ms</text>
+      </g>
+      <g id="latency-nws" class="clip" data-start="0" data-duration="10">
+        <text class="source-name" x="36" y="228">NOAA Weather Service</text>
+        <line class="source-track" x1="254" x2="524" y1="223" y2="223" />
+        <line class="source-line" x1="254" x2="254" y1="223" y2="223" />
+        <rect class="source-cap" x="252" y="216" width="4" height="14" />
+        <text class="source-value" x="284" y="228">0 ms</text>
+      </g>
+      <g id="latency-openmeteo" class="clip" data-start="0" data-duration="10">
+        <text class="source-name" x="36" y="264">Open-Meteo</text>
+        <line class="source-track" x1="254" x2="524" y1="259" y2="259" />
+        <line class="source-line" x1="254" x2="254" y1="259" y2="259" />
+        <rect class="source-cap" x="252" y="252" width="4" height="14" />
+        <text class="source-value" x="284" y="264">0 ms</text>
+      </g>
+      <g id="latency-kev" class="clip" data-start="0" data-duration="10">
+        <text class="source-name" x="36" y="300">CISA KEV catalog</text>
+        <line class="source-track" x1="254" x2="524" y1="295" y2="295" />
+        <line class="source-line" x1="254" x2="254" y1="295" y2="295" />
+        <rect class="source-cap" x="252" y="288" width="4" height="14" />
+        <text class="source-value" x="284" y="300">0 ms</text>
+      </g>
+      <g id="latency-epss" class="clip" data-start="0" data-duration="10">
+        <text class="source-name" x="36" y="336">FIRST.org EPSS</text>
+        <line class="source-track" x1="254" x2="524" y1="331" y2="331" />
+        <line class="source-line" x1="254" x2="254" y1="331" y2="331" />
+        <rect class="source-cap" x="252" y="324" width="4" height="14" />
+        <text class="source-value" x="284" y="336">0 ms</text>
+      </g>
+      <g id="latency-github" class="clip" data-start="0" data-duration="10">
+        <text class="source-name" x="36" y="372">GitHub API</text>
+        <line class="source-track" x1="254" x2="524" y1="367" y2="367" />
+        <line class="source-line" x1="254" x2="254" y1="367" y2="367" />
+        <rect class="source-cap" x="252" y="360" width="4" height="14" />
+        <text class="source-value" x="284" y="372">0 ms</text>
+      </g>
+      <g id="latency-copilot" class="clip" data-start="0" data-duration="10">
+        <text class="source-name" x="36" y="412">Copilot SDK</text>
+        <text x="254" y="412" fill="#a7b3c2" font-size="14">Latency not measured</text>
+      </g>
+    </svg>
+    <p id="latency-footnote" class="clip" data-start="0" data-duration="10">
+      Snapshot 2026-11-14 04:47:27 UTC · amber = highest latency<br />
+      Illustrative motion, not history · live measurements in table below
+    </p>
+  </div>
+  <script type="module">
+    import { BAR_X, frameAt } from "./assets/latency.mjs";
+    const clock = { time: 0 };
+    const draw = () => {
+      const frame = frameAt(clock.time);
+      for (const row of frame.rows) {
+        if (row.width === null) continue;
+        const group = document.getElementById(`latency-${row.id}`);
+        const end = BAR_X + row.width;
+        group.querySelector(".source-line").setAttribute("x2", end);
+        group.querySelector(".source-cap").setAttribute("x", end - 2 + (row.id === "msrc" ? frame.pulsePx : 0));
+        group.querySelector(".source-cap").setAttribute("opacity", row.width > 0 ? "1" : "0");
+        const label = group.querySelector(".source-value");
+        label.setAttribute("x", end + 36);
+        label.textContent = row.label;
+      }
+      const leaderEnd = BAR_X + frame.rows[0].width;
+      const extension = document.getElementById("latency-extension");
+      extension.setAttribute("x1", leaderEnd);
+      extension.setAttribute("x2", leaderEnd + frame.pulsePx);
+      const flare = document.getElementById("latency-flare");
+      flare.setAttribute("cx", leaderEnd + frame.pulsePx);
+      flare.setAttribute("opacity", frame.flare * 0.85);
+    };
+    const tl = gsap.timeline({ paused: true, onUpdate: draw });
+    tl.fromTo(clock, { time: 0 }, { time: 10, duration: 10, ease: "none" });
+    draw();
+    window.__timelines.latency = tl;
+  </script>
+</template>
