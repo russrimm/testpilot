@@ -14,7 +14,7 @@ export function Help() {
             <li>Open <strong>Change model</strong> on any agent to choose from its harness's live catalog and review the change. SDK defaults are saved per agent; use <strong>New chat</strong> to apply one to a fresh conversation. Copilot Studio agents may require sign-in.</li>
             <li>Switch cards without losing your conversations. Replies keep streaming while you browse.</li>
           </ol>
-          <p>Use <strong>Compare</strong> to ask an agent's platforms the same question and compare answers and costs. Open <strong>Monitoring</strong> for live health, latency, usage, and tool errors.</p>
+          <p>Use <strong>Compare</strong> to ask an agent's platforms the same prompt: the original question plus two agent-specific questions. Prompts are editable; only the default prompt's original source check is scored where available, not the added questions. Open <strong>Monitoring</strong> for live health, latency, usage, and tool errors.</p>
           <p>Answers are informational, not operational or financial advice. Check cited sources and timestamps before acting.</p>
         </section>
         <section className="panel" aria-labelledby="help-author">

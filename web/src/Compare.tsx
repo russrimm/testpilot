@@ -94,7 +94,7 @@ export function Compare({ agents, studioReady, models }: { agents: AgentInfo[]; 
     <div className="compare">
       <div className="compare-head">
         <h2>Compare the same agent across platforms</h2>
-        <p className="muted">One question is sent to every deployment of an agent at the same moment. Each reply is timed, its steps are listed, its cost is labeled by how it was obtained, and (where an independent source exists) its answer is checked against that source.</p>
+        <p className="muted">The same complete prompt is sent to every deployment of an agent at the same moment. Each default prompt preserves the original question and adds two agent-specific questions. Each reply is timed, its steps are listed, its cost is labeled by how it was obtained, and (where available) the original source check is scored.</p>
         <div className="chips">
           {candidates.map((a) => (
             <button key={a.id} className={`pick ${a.id === agentId ? "active" : ""}`} onClick={() => setAgentId(a.id)} disabled={running}>{a.icon} {a.name}</button>
@@ -102,13 +102,13 @@ export function Compare({ agents, studioReady, models }: { agents: AgentInfo[]; 
         </div>
         {agent && (
           <form onSubmit={(e) => { e.preventDefault(); void run(); }} className="compare-form">
-            <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} disabled={running} aria-label="Question for every deployment" />
+            <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={6} disabled={running} aria-label="Prompt for every deployment" />
             <div className="compare-actions">
               <button type="submit" disabled={running || !prompt.trim()}>{running ? "Asking…" : `Ask all ${agent.deployments.length}`}</button>
               {running && <button type="button" onClick={() => abort.current?.abort()}>Stop</button>}
-              {prompt !== defaultQuestion && <button type="button" onClick={() => setPrompt(defaultQuestion)} disabled={running}>Use the checked question</button>}
+              {prompt !== defaultQuestion && <button type="button" onClick={() => setPrompt(defaultQuestion)} disabled={running}>Use the default prompt</button>}
             </div>
-            <p className="muted small">{checked ? (prompt === defaultQuestion ? "This question has an independent accuracy check (USGS, CISA or NWS)." : "Edited question: answers will not be accuracy-checked.") : "No independent accuracy check is defined for this agent; time, steps and cost are still compared."}{!studioReady && " Sign in to Copilot Studio (top right) first, or the two Studio columns will fail."}</p>
+            <p className="muted small">{checked ? (prompt === defaultQuestion ? "Only the original USGS count, CISA CVE IDs or NWS alert names are accuracy-checked. The two added questions are not independently validated." : "Edited prompt: answers will not be accuracy-checked.") : "No independent accuracy check is defined for this agent; time, steps and cost are still compared."}{!studioReady && " Sign in to Copilot Studio (top right) first, or the two Studio columns will fail."}</p>
           </form>
         )}
       </div>

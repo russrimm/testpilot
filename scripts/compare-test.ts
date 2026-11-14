@@ -2,11 +2,94 @@
 // taken from real answers observed in this project; the scorers are pure, so no network is used. Run: npm test
 import assert from "node:assert/strict";
 import { PRICES, costFor } from "../server/cost.js";
-import { scoreAlerts, scoreCount, scoreKev } from "../server/compare.js";
+import { agents, missionControl } from "../server/agents.js";
+import { compareQuestion, hasCheck, scoreAlerts, scoreCount, scoreKev, verdictFor } from "../server/compare.js";
+import { deploymentsFor } from "../server/deployments.js";
 
 const zero = { aiCredits: 0, creditsReported: true, inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, ok: true };
 
-const tests: [string, () => void][] = [
+const originals: Record<string, string> = {
+  "seismicity-monitor": "How many M2+ earthquakes happened in the Permian Basin in the last 30 days? Give the total count and the largest event.",
+  "zero-day-triage": "Which vulnerabilities did CISA most recently add to the Known Exploited Vulnerabilities catalog? List the 3 newest with CVE ID and date added.",
+  "field-weather-advisor": "Are there any active NWS weather alerts for Midland, TX right now? Name each one, or say there are none.",
+};
+const followUpCoverage: Record<string, { topics: [RegExp, RegExp]; tools: string[] }> = {
+  "seismicity-monitor": { topics: [/magnitude band.*M2-3.*M5\+/, /seven-day buckets.*incomplete.*truncation/], tools: ["get_recent_earthquakes"] },
+  "zero-day-triage": { topics: [/same three CVEs.*remediation.*due dates/, /EPSS probabilities and percentiles.*score date/], tools: ["get_cisa_kev", "get_epss"] },
+  "field-weather-advisor": { topics: [/Midland.*24-hour NWS forecast.*wind.*heat.*cold/, /forecast.*crane lift.*site procedures/], tools: ["get_hourly_forecast"] },
+  "grid-market-analyst": { topics: [/N\.Y\.C\..*12 hours.*mean.*minimum.*maximum/, /actual load.*NYISO zone.*timestamps/], tools: ["get_price_history", "get_zonal_load"] },
+  "renewable-forecaster": { topics: [/Phoenix.*48-hour.*wind capacity factors.*solar/, /50 MW solar.*MW.*MWh.*model assumptions/], tools: ["get_renewable_forecast"] },
+  "github-triage": { topics: [/full issue details.*discussion.*reproduction.*affected versions/, /github\/copilot-sdk.*duplicate.*targeted search.*links/], tools: ["get_issue", "search_issues"] },
+};
+
+const tests: [string, () => void | Promise<void>][] = [
+  ["every Compare candidate retains the original prompt and appends exactly two globally unique questions", () => {
+    const candidates = agents.filter((a) => deploymentsFor(a).length > 1);
+    assert.deepEqual(candidates.map((a) => a.id).sort(), Object.keys(followUpCoverage).sort());
+    const allQuestions = new Set<string>();
+    for (const agent of candidates) {
+      const original = originals[agent.id] ?? agent.samplePrompts[0];
+      const prompt = compareQuestion(agent);
+      assert.ok(prompt.startsWith(`${original}\n\n`), agent.id);
+      const added = prompt.slice(original.length + 2).split("\n\n");
+      assert.equal(added.length, 2, agent.id);
+      for (const question of added) {
+        assert.equal(question.match(/\?/g)?.length, 1, question);
+        assert.ok(question.endsWith("?"), question);
+        assert.ok(!original.includes(question), question);
+        assert.ok(!agents.some((a) => a.samplePrompts.includes(question)), question);
+        assert.ok(!allQuestions.has(question), question);
+        allQuestions.add(question);
+      }
+      assert.equal(compareQuestion(agent), prompt, "Repeated default resolution must be stable");
+    }
+  }],
+  ["added questions exercise each agent's own domain and available tools", () => {
+    for (const agent of agents.filter((a) => deploymentsFor(a).length > 1)) {
+      const coverage = followUpCoverage[agent.id];
+      const added = compareQuestion(agent).split("\n\n").slice(1);
+      coverage.topics.forEach((topic, i) => assert.match(added[i], topic, agent.id));
+      for (const name of coverage.tools) assert.ok(agent.tools.some((t) => t.name === name), `${agent.id}: ${name}`);
+    }
+  }],
+  ["Mission Control is SDK-only; non-Compare agents preserve their sample prompt fallback", () => {
+    assert.deepEqual(deploymentsFor(missionControl).map((d) => d.runtime), ["sdk"]);
+    assert.equal(compareQuestion(missionControl), missionControl.samplePrompts[0]);
+    assert.equal(compareQuestion({ id: "future-agent", samplePrompts: ["Original sample?"] }), "Original sample?");
+    assert.equal(hasCheck(missionControl.id), false);
+  }],
+  ["default verdicts preserve the original source checks and disclose unvalidated follow-ups", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/count?")) return new Response("162");
+      if (url.includes("earthquake.usgs.gov")) return Response.json({ features: [{ properties: { mag: 4, place: "Permian Basin" } }] });
+      if (url.includes("cisa.gov")) return Response.json({
+        count: 3, catalogVersion: "fixture",
+        vulnerabilities: ["CVE-2026-10001", "CVE-2026-10002", "CVE-2026-10003"].map((cveID) => ({ cveID, dateAdded: "2026-11-13", vendorProject: "Fixture" })),
+      });
+      if (url.includes("api.weather.gov")) return Response.json({ features: [] });
+      throw new Error(`Unexpected source request: ${url}`);
+    };
+    try {
+      const answers: Record<string, string> = {
+        "seismicity-monitor": "162 earthquakes. Magnitude bands and weekly trend were not retrieved.",
+        "zero-day-triage": "CVE-2026-10001, CVE-2026-10002, CVE-2026-10003. Remediation deadlines and EPSS were not retrieved.",
+        "field-weather-advisor": "No active NWS alerts for Midland, TX. Hourly forecast and lift window were not retrieved.",
+      };
+      for (const [id, answer] of Object.entries(answers)) {
+        assert.equal(hasCheck(id), true);
+        const verdict = await verdictFor(id, answer);
+        assert.equal(verdict.status, "correct", id);
+        assert.match(verdict.note, /Only the original source check.*additional questions are not independently validated/);
+        assert.ok(verdict.truth, id);
+      }
+      assert.equal((await verdictFor("github-triage", "An issue summary")).status, "unchecked");
+      assert.equal((await verdictFor("seismicity-monitor", "")).status, "wrong");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  }],
   ["SDK cost is measured credits at $0.01", () => {
     const c = costFor("sdk", { ...zero, aiCredits: 3.12 });
     assert.equal(c.basis, "measured");
@@ -79,7 +162,7 @@ const tests: [string, () => void][] = [
 let failed = 0;
 for (const [name, fn] of tests) {
   try {
-    fn();
+    await fn();
     console.log(`PASS ${name}`);
   } catch (e) {
     failed++;

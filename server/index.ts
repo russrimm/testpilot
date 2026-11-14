@@ -166,7 +166,7 @@ app.post<{ Body: { conversationId: string; agentId: string; message: string; mod
   }
 });
 
-/** The fixed question and whether an independent source check exists, for compare mode. */
+/** The complete default prompt and whether an original-question source check exists, for compare mode. */
 app.get<{ Querystring: { agentId?: string } }>("/api/compare/case", async (req, reply) => {
   const agent = getAgent(req.query.agentId ?? "");
   if (!agent) return reply.code(404).send({ error: "Unknown agent" });
@@ -174,8 +174,8 @@ app.get<{ Querystring: { agentId?: string } }>("/api/compare/case", async (req, 
 });
 
 /**
- * Asks every deployment of one agent the same question at the same time and streams each one's events tagged with its
- * runtime, then a result per runtime with the stats, labeled cost and an independent accuracy verdict.
+ * Asks every deployment of one agent the same complete prompt at the same time and streams each one's events tagged with
+ * its runtime, then a result per runtime with the stats, labeled cost and an original-question accuracy verdict.
  */
 app.post<{ Body: { agentId: string; prompt?: string } }>("/api/compare/run", async (req, reply) => {
   const agent = getAgent(req.body?.agentId ?? "");
