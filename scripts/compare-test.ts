@@ -99,7 +99,7 @@ const tests: [string, () => void | Promise<void>][] = [
     assert.match(costFor("sdk", { ...zero, aiCredits: 3.7 }, { orchestrator: true }).detail, /Excludes the specialist sessions/);
   }],
   ["Foundry cost is calculated from tokens and the list price", () => {
-    const c = costFor("foundry", { ...zero, inputTokens: 10_221, cacheReadTokens: 17_408, outputTokens: 984 });
+    const c = costFor("foundry", { ...zero, inputTokens: 10_221, cacheReadTokens: 17_408, outputTokens: 984 }, { model: "gpt-5.4-mini" });
     assert.equal(c.basis, "calculated");
     const p = PRICES.foundryModels["gpt-5.4-mini"];
     const expected = (10_221 * p.inputPerM + 17_408 * p.cachedInputPerM + 984 * p.outputPerM) / 1e6;
@@ -109,11 +109,17 @@ const tests: [string, () => void | Promise<void>][] = [
   }],
   ["Foundry cost follows the serving model: dated names match, models without a confirmed price show no dollars", () => {
     const u = { ...zero, inputTokens: 1000, outputTokens: 100 };
-    assert.equal(costFor("foundry", u, { model: "gpt-5.4-mini-2026-03-17" }).usd, costFor("foundry", u).usd);
+    assert.equal(costFor("foundry", u, { model: "gpt-5.4-mini-2026-03-17" }).usd, costFor("foundry", u, { model: "gpt-5.4-mini" }).usd);
     const other = costFor("foundry", u, { model: "gpt-6-luna" });
     assert.equal(other.usd, null);
     assert.equal(other.basis, "unknown");
     assert.match(other.detail, /gpt-6-luna/);
+  }],
+  ["Foundry default without a confirmed price does not use the previous model's rates", () => {
+    const c = costFor("foundry", { ...zero, inputTokens: 1000, outputTokens: 100 });
+    assert.equal(c.usd, null);
+    assert.equal(c.basis, "unknown");
+    assert.match(c.detail, /gpt-5\.6-sol/);
   }],
   ["Foundry with no usage reports unknown, not zero", () => {
     assert.equal(costFor("foundry", zero).usd, null);

@@ -19,7 +19,7 @@ export interface HarnessAgent {
   method: string;
 }
 
-export const HARNESS_MODEL = "gpt-5.4-mini";
+export const HARNESS_MODEL = "gpt-5.6-sol";
 
 export const harnessAgents: HarnessAgent[] = [
   {

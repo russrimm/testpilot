@@ -1,4 +1,5 @@
 import type { RuntimeKind } from "./deployments.js";
+import { HARNESS_MODEL } from "./harness.js";
 
 /**
  * How a cost figure was obtained. Shown next to every number so an estimate is never mistaken for a bill.
@@ -48,8 +49,8 @@ export const PRICES = {
   foundryModels: {
     "gpt-5.4-mini": { inputPerM: 0.75, cachedInputPerM: 0.075, outputPerM: 4.5 },
   } as Record<string, { inputPerM: number; cachedInputPerM: number; outputPerM: number }>,
-  /** The model the Foundry agents were deployed with, used when a response does not name one. */
-  foundryDefaultModel: "gpt-5.4-mini",
+  /** The default Foundry model, used when a response does not name one. */
+  foundryDefaultModel: HARNESS_MODEL,
 };
 
 /** "gpt-5.4-mini-2026-03-17" and "gpt-5.4-mini" are the same price entry. */
