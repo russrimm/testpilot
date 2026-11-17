@@ -22,7 +22,7 @@ const MATRIX: { row: string; cells: Record<Runtime, string> }[] = [
   { row: "Steps you can inspect", cells: { sdk: "Every tool call and result", studio: "None (plan events only)", "studio-gh": "None", foundry: "Every tool call and result, including shell commands" } },
   { row: "Usage the service reports", cells: { sdk: "AI credits per turn", studio: "None in the activity stream", "studio-gh": "None in the activity stream", foundry: "Token counts per response" } },
   { row: "How it is authored", cells: { sdk: "TypeScript code", studio: "Topics and generative answers", "studio-gh": "Natural-language instructions; skills, memory and connected agents supported", foundry: "azure.yaml with azd" } },
-  { row: "Model", cells: { sdk: "Selectable (default Claude Sonnet 5.5)", studio: "Managed by the service", "studio-gh": "Managed by the service (Sonnet 4.6 by default)", foundry: "Your own gpt-5.4-mini deployment" } },
+  { row: "Model", cells: { sdk: "Selectable (default Claude Sonnet 5.5)", studio: "Managed by the service", "studio-gh": "Managed by the service (Sonnet 4.6 by default)", foundry: "Selectable (default gpt-5.6-sol deployment)" } },
   { row: "Sign-in", cells: { sdk: "GitHub", studio: "Microsoft Entra (Power Platform API)", "studio-gh": "Microsoft Entra (Power Platform API)", foundry: "Azure (Entra) via the Azure CLI" } },
   { row: "Where users reach it", cells: { sdk: "This app", studio: "Teams, Microsoft 365 and web channels", "studio-gh": "Teams, Microsoft 365 and web channels", foundry: "Its Foundry agent endpoint" } },
 ];

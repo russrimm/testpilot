@@ -41,6 +41,10 @@ L0  Platform prompt (Foundry managed Copilot harness)
 prompts still name the SDK's typed tools (`get_*`, `prioritize_patches`); the harness layer ends by telling the agent to use
 the listed endpoints instead.
 
+The generated default model deployment is `gpt-5.6-sol`. Saved per-agent model choices in `config/models.json` take
+precedence. Ensure that deployment exists before deploying; changing the generated default does not update live agents
+until they are redeployed. The live proof below used the earlier `gpt-5.4-mini` deployment.
+
 ## Proof (live, 2026-11-09)
 
 Each agent was invoked with `azd ai agent invoke` and checked against the source:
@@ -66,9 +70,8 @@ azd env new bropilot-harness
 azd env set AZURE_SUBSCRIPTION_ID <subscription id>
 azd env set AZURE_LOCATION eastus
 azd provision        # creates the Foundry account, project and RG (about 2 minutes)
-# create the model deployment named in azure.yaml (azd did not create it for this manifest):
-az cognitiveservices account deployment create -g <rg> -n <account> --deployment-name gpt-5.4-mini \
-  --model-name gpt-5.4-mini --model-version 2026-03-17 --model-format OpenAI --sku-name GlobalStandard --sku-capacity 250
+# create the gpt-5.6-sol deployment named in azure.yaml using the account's live model catalog
+# for its supported model version, format, SKU and capacity, or choose an existing deployment per agent
 azd deploy
 azd ai agent invoke seismicity-monitor-harness "Summarize the last 30 days of M2+ earthquakes in the Permian Basin."
 ```
@@ -88,7 +91,7 @@ subscription".
 - **Less deterministic than typed tools.** The SDK and MCP versions run fixed code. A harness agent writes its own queries
   each time, so two runs can differ in wording, in which MSRC release it picks and in how it handles an edge case. The
   seismicity agent's weekly buckets used slightly different boundaries from the SDK agent's.
-- **Cost.** Billing is model tokens on the `gpt-5.4-mini` deployment (Azure pay-as-you-go, GlobalStandard), plus nothing for
+- **Cost.** Billing follows the selected model deployment (default `gpt-5.6-sol`), plus nothing for
   the project or agent definitions. Harness agents make many model calls per question (each tool step is a call), so a
   turn costs more than a single completion. **Not measured here**: check Cost Management for resource group
   `rg-bropilot-harness` after a few days. Capacity (the TPM figure) is a ceiling, not a charge. Delete the deployment or

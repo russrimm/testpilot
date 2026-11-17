@@ -75,7 +75,9 @@ Studio costs are credit-based and do not depend on the model in this app's estim
 A model chosen in the app is saved to `config/models.json` under `sdk` or `foundry`, keyed by agent ID. SDK sessions read the
 saved default when they start; changing Mission Control's model does not override its specialists' defaults.
 For Foundry, `npm run harness:generate` writes the saved choice into
-`foundry-harness/azure.yaml`, so a later `azd deploy` does not revert it. Studio agents are not regenerated from files: their
+`foundry-harness/azure.yaml`, defaulting to `gpt-5.6-sol` when no per-agent choice is saved, so a later `azd deploy` does not
+revert it. Changing this default does not update already-deployed agents; apply a live model change or redeploy.
+Studio agents are not regenerated from files: their
 live settings are the source of truth and `npm run studio:gh` and `npm run studio:mcp` leave the model alone.
 
 ## API
