@@ -149,12 +149,71 @@ export function writeModelChoice(runtime: "sdk" | "foundry", sourceId: string, m
 
 // ---------- reading ----------
 
-async function foundryGet(path: string): Promise<any> {
+async function foundryRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const project = projectEndpoint();
   if (!project) throw new Error("The Foundry project is not set up on this machine.");
-  const res = await fetch(`${project}${path}`, { headers: { Authorization: `Bearer ${await foundryToken()}`, "Foundry-Features": "MicrosoftCopilot=V1Preview" }, signal: AbortSignal.timeout(30_000) });
-  if (!res.ok) throw new Error(`Foundry returned HTTP ${res.status} for ${path.split("?")[0]}`);
+  const res = await fetch(`${project}${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${await foundryToken()}`, "Foundry-Features": "MicrosoftCopilot=V1Preview", ...init?.headers },
+    signal: AbortSignal.timeout(init?.method ? 60_000 : 30_000),
+  });
+  if (!res.ok) throw new Error(`Foundry returned HTTP ${res.status} for ${path.split("?")[0]}: ${(await res.text()).slice(0, 300)}`);
   return res.json();
+}
+
+interface FoundryVersion {
+  version: string;
+  definition: { model: string; [key: string]: unknown };
+}
+
+interface FoundryAgentRecord {
+  versions?: { latest?: FoundryVersion };
+  agent_endpoint?: { version_selector?: { version_selection_rules?: { type: string; agent_version: string; traffic_percentage: number }[] } };
+}
+
+/** Resolve the version served by the same agent endpoint that chat and Compare invoke, not an unpublished latest version. */
+export async function readFoundryVersion(name: string, request = foundryRequest): Promise<FoundryVersion> {
+  const path = `/agents/${encodeURIComponent(name)}`;
+  const agent = await request<FoundryAgentRecord>(`${path}?api-version=v1`);
+  const rules = agent.agent_endpoint?.version_selector?.version_selection_rules;
+  if (rules && (rules.length !== 1 || rules[0].type !== "FixedRatio" || rules[0].traffic_percentage !== 100 || !rules[0].agent_version)) {
+    throw new Error(`Cannot resolve the selected Foundry version for ${name}. Refresh the agent's endpoint routing.`);
+  }
+  const selected = rules?.[0].agent_version;
+  const latest = agent.versions?.latest;
+  const version = !selected || selected === "@latest" || selected === latest?.version
+    ? latest
+    : await request<FoundryVersion>(`${path}/versions/${encodeURIComponent(selected)}?api-version=v1`);
+  if (!version?.version || !version.definition?.model || (selected && selected !== "@latest" && version.version !== selected)) {
+    throw new Error(`Foundry did not return the selected version and model for ${name}.`);
+  }
+  return version;
+}
+
+/** Creating a version alone does not move a pinned endpoint. Promote and verify the exact version returned by the create. */
+export async function changeFoundryModel(name: string, model: string, log: (line: string) => void, request = foundryRequest): Promise<void> {
+  const path = `/agents/${encodeURIComponent(name)}`;
+  const current = await readFoundryVersion(name, request);
+  log(`Creating a new version of ${name} that uses ${model}...`);
+  const created = await request<FoundryVersion>(`${path}/versions?api-version=v1`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ definition: { ...current.definition, model } }),
+  });
+  if (!created.version || created.definition?.model !== model) throw new Error("Foundry did not confirm the new agent version and model.");
+  log(`Selecting version ${created.version} for new conversations...`);
+  await request<unknown>(`${path}?api-version=v1`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/merge-patch+json" },
+    body: JSON.stringify({
+      agent_endpoint: { version_selector: { version_selection_rules: [{ type: "FixedRatio", agent_version: created.version, traffic_percentage: 100 }] } },
+    }),
+  });
+  log("Reading the agent endpoint back...");
+  const after = await readFoundryVersion(name, request);
+  if (after.version !== created.version || after.definition.model !== model) {
+    throw new Error(`The agent endpoint does not select version ${created.version} with model ${model} after the change.`);
+  }
 }
 
 let cache: { at: number; value: ModelInfo[] } | undefined;
@@ -197,11 +256,10 @@ export async function readModels(sdkModels: { id: string; name: string }[], forc
         const info: ModelInfo = { ...base, current: null, currentName: "Unavailable", basis: "configured", options: foundryModels, allowCustom: false, optionsError: failures.foundryOptions };
         infos.push(info);
         foundryReads.push(
-          foundryGet(`/agents/${encodeURIComponent(d.ref!)}?api-version=v1`).then(
-            (a) => {
-              const model = a?.versions?.latest?.definition?.model as string | undefined;
-              info.current = model ?? null;
-              info.currentName = model ?? "Unknown";
+          readFoundryVersion(d.ref!).then(
+            (version) => {
+              info.current = version.definition.model;
+              info.currentName = version.definition.model;
             },
             (e: Error) => {
               info.error = e.message;
@@ -296,17 +354,7 @@ async function setFoundry(sourceId: string, name: string, option: ModelOption, l
       throw new Error(`Could not create the ${model} deployment: ${(e.stderr || e.message).split("\n").find((l) => l.trim()) ?? "unknown error"}`);
     });
   }
-  log(`Creating a new version of ${name} that uses ${model}...`);
-  const project = projectEndpoint()!;
-  const token = await foundryToken();
-  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Foundry-Features": "MicrosoftCopilot=V1Preview" };
-  const current = await foundryGet(`/agents/${encodeURIComponent(name)}?api-version=v1`);
-  const definition = { ...current.versions.latest.definition, model };
-  const res = await fetch(`${project}/agents/${encodeURIComponent(name)}/versions?api-version=v1`, { method: "POST", headers, body: JSON.stringify({ definition }), signal: AbortSignal.timeout(60_000) });
-  if (!res.ok) throw new Error(`Foundry rejected the new version (HTTP ${res.status}): ${(await res.text()).slice(0, 300)}`);
-  log("Reading the agent back...");
-  const after = (await foundryGet(`/agents/${encodeURIComponent(name)}?api-version=v1`)).versions?.latest?.definition?.model as string | undefined;
-  if (after !== model) throw new Error(`The agent still reports ${after ?? "no model"} after the change.`);
+  await changeFoundryModel(name, model, log);
   writeModelChoice("foundry", sourceId, model);
   return { current: model, currentName: model, note: "Takes effect on the next conversation. The response names the model that served it, which the Compare tab shows." };
 }
