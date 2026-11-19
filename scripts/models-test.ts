@@ -1,9 +1,9 @@
-// Unit tests for the model feature: reading and editing stored model settings, retirement warnings, naming, the GitHub harness change flow and pac failure messages.
+// Unit tests for stored model settings, Foundry endpoint version selection, retirement warnings and Studio model changes.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changeGhSeries, friendlyName, readConfig, readHint, requireModelOption, setHint, setModel, setSeries, warningFor, writeModelChoice } from "../server/models.js";
+import { changeFoundryModel, changeGhSeries, friendlyName, readConfig, readFoundryVersion, readHint, requireModelOption, setHint, setModel, setSeries, warningFor, writeModelChoice } from "../server/models.js";
 import { foundryOptions, studioOptions, type FoundryModel, type StudioModel, type StudioModelFamily } from "../server/modelCatalogs.js";
 import { describePacFailure } from "../server/pac.js";
 import { ConversationManager } from "../server/sessions.js";
@@ -31,7 +31,123 @@ function fakePac(settings: string) {
   return { pac, calls, pushed };
 }
 
+function fakeFoundry(selected: string | undefined = "1") {
+  const versions: Record<string, { version: string; definition: { model: string; instructions: string; tools: { type: string }[] } }> = {
+    "1": { version: "1", definition: { model: "original-model", instructions: "Serving instructions", tools: [{ type: "microsoft_copilot_toolset_preview" }] } },
+    "2": { version: "2", definition: { model: "draft-model", instructions: "Unselected draft instructions", tools: [] } },
+  };
+  const state: { selected: string | undefined; latest: string; ignoreSelection: boolean; advanceLatest: boolean } = {
+    selected, latest: "2", ignoreSelection: false, advanceLatest: false,
+  };
+  const calls: { path: string; init?: RequestInit }[] = [];
+  const request: NonNullable<Parameters<typeof changeFoundryModel>[3]> = async <T>(path: string, init?: RequestInit): Promise<T> => {
+    calls.push({ path, init });
+    const base = "/agents/seismicity-monitor-harness";
+    let result: unknown;
+    if (path === `${base}/versions?api-version=v1` && init?.method === "POST") {
+      const { definition } = JSON.parse(String(init.body)) as { definition: typeof versions[string]["definition"] };
+      versions["3"] = { version: "3", definition };
+      state.latest = "3";
+      result = versions["3"];
+      if (state.advanceLatest) {
+        versions["4"] = { ...versions["2"], version: "4" };
+        state.latest = "4";
+      }
+    } else if (path === `${base}?api-version=v1` && init?.method === "PATCH") {
+      const body = JSON.parse(String(init.body)) as { agent_endpoint: { version_selector: { version_selection_rules: { agent_version: string }[] } } };
+      if (!state.ignoreSelection) state.selected = body.agent_endpoint.version_selector.version_selection_rules[0].agent_version;
+      result = {};
+    } else if (path === `${base}?api-version=v1` && !init?.method) {
+      result = {
+        versions: { latest: versions[state.latest] },
+        agent_endpoint: state.selected === undefined ? {} : {
+          version_selector: { version_selection_rules: [{ type: "FixedRatio", agent_version: state.selected, traffic_percentage: 100 }] },
+        },
+      };
+    } else {
+      const version = /^\/agents\/seismicity-monitor-harness\/versions\/([^?]+)\?api-version=v1$/.exec(path)?.[1];
+      if (!version || !versions[version] || init?.method) throw new Error(`Unexpected Foundry request: ${path}`);
+      result = versions[version];
+    }
+    return structuredClone(result) as T;
+  };
+  return { request, calls, state, versions };
+}
+
 const tests: [string, () => void | Promise<void>][] = [
+  ["Foundry model reads follow the endpoint's selected version, not a newer unselected draft", async () => {
+    const fake = fakeFoundry();
+    const version = await readFoundryVersion("seismicity-monitor-harness", fake.request);
+    assert.equal(version.version, "1");
+    assert.equal(version.definition.model, "original-model");
+    assert.deepEqual(fake.calls.map((c) => c.path), [
+      "/agents/seismicity-monitor-harness?api-version=v1",
+      "/agents/seismicity-monitor-harness/versions/1?api-version=v1",
+    ]);
+  }],
+  ["Foundry latest routing and legacy endpoints without a selector use the current latest without another version read", async () => {
+    for (const selection of ["@latest", "2", undefined]) {
+      const fake = fakeFoundry();
+      fake.state.selected = selection;
+      assert.equal((await readFoundryVersion("seismicity-monitor-harness", fake.request)).definition.model, "draft-model");
+      assert.equal(fake.calls.length, 1);
+    }
+  }],
+  ["Foundry changes promote the created version so new Compare conversations use the chosen model", async () => {
+    const fake = fakeFoundry();
+    const servingDefinition = structuredClone(fake.versions["1"].definition);
+    await changeFoundryModel("seismicity-monitor-harness", "chosen-deployment", () => {}, fake.request);
+    assert.equal(fake.state.selected, "3", "creating latest must also move the stale endpoint selector");
+    assert.deepEqual(fake.versions["3"].definition, { ...servingDefinition, model: "chosen-deployment" });
+    assert.equal((await readFoundryVersion("seismicity-monitor-harness", fake.request)).definition.model, "chosen-deployment");
+    const patch = fake.calls.find((c) => c.init?.method === "PATCH")!;
+    assert.equal(patch.path, "/agents/seismicity-monitor-harness?api-version=v1");
+    assert.deepEqual(patch.init?.headers, { "Content-Type": "application/merge-patch+json" });
+    assert.deepEqual(JSON.parse(String(patch.init?.body)), {
+      agent_endpoint: { version_selector: { version_selection_rules: [{ type: "FixedRatio", agent_version: "3", traffic_percentage: 100 }] } },
+    }, "only routing for the same agent is patched; protocols and authorization are untouched");
+    assert.equal(fake.versions["1"].definition.model, "original-model");
+  }],
+  ["Foundry promotion uses the returned concrete version even if another version becomes latest", async () => {
+    const fake = fakeFoundry("@latest");
+    fake.state.advanceLatest = true;
+    await changeFoundryModel("seismicity-monitor-harness", "chosen-deployment", () => {}, fake.request);
+    assert.equal(fake.state.latest, "4");
+    assert.equal(fake.state.selected, "3");
+    assert.equal((await readFoundryVersion("seismicity-monitor-harness", fake.request)).definition.model, "chosen-deployment");
+  }],
+  ["Foundry changes reject a stale selector instead of claiming the latest model is active", async () => {
+    for (const oldModel of ["original-model", "chosen-deployment"]) {
+      const fake = fakeFoundry();
+      fake.versions["1"].definition.model = oldModel;
+      fake.state.ignoreSelection = true;
+      await assert.rejects(changeFoundryModel("seismicity-monitor-harness", "chosen-deployment", () => {}, fake.request), /endpoint does not select version 3/);
+      assert.equal(fake.state.selected, "1");
+      assert.equal(fake.versions[fake.state.latest].definition.model, "chosen-deployment", "latest-only or model-only verification would incorrectly succeed");
+    }
+  }],
+  ["Foundry selected-version lookup failures do not fall back to the latest default or create a new version", async () => {
+    const fake = fakeFoundry("missing");
+    await assert.rejects(changeFoundryModel("seismicity-monitor-harness", "chosen-deployment", () => {}, fake.request), /Unexpected Foundry request/);
+    assert.ok(fake.calls.every((c) => !c.init?.method));
+    const missingModel = fakeFoundry();
+    missingModel.versions["1"].definition.model = "";
+    await assert.rejects(readFoundryVersion("seismicity-monitor-harness", missingModel.request), /did not return the selected version and model/);
+  }],
+  ["Foundry promotion errors are surfaced without reporting success or retrying a cloud mutation", async () => {
+    const fake = fakeFoundry();
+    let attempts = 0;
+    const request: typeof fake.request = (path, init) => {
+      if (init?.method === "PATCH") {
+        attempts++;
+        throw new Error("Endpoint update forbidden");
+      }
+      return fake.request(path, init);
+    };
+    await assert.rejects(changeFoundryModel("seismicity-monitor-harness", "chosen-deployment", () => {}, request), /Endpoint update forbidden/);
+    assert.equal(attempts, 1);
+    assert.equal(fake.state.selected, "1");
+  }],
   ["Studio catalogs preserve harness-specific identifiers and exclude disabled, unsupported and retired models", () => {
     const shared: StudioModel = { modelHint: "hint-1", modelSeries: "series-1", modelDisplayName: "Shared", supportedBy: ["Default", "CLI"], provider: "Anthropic", sortOrder: 2 };
     const rows: StudioModel[] = [

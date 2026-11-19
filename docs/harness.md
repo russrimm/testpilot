@@ -45,6 +45,11 @@ The generated default model deployment is `gpt-5.6-sol`. Saved per-agent model c
 precedence. Ensure that deployment exists before deploying; changing the generated default does not update live agents
 until they are redeployed. The live proof below used the earlier `gpt-5.4-mini` deployment.
 
+The app's model picker reads the version selected by the agent endpoint, not an unselected newer draft. Changing a
+model copies that serving version's instructions and tools, creates a new version, and selects it for new conversations.
+Chat and Compare both use that same agent endpoint; each Compare run starts a fresh conversation. The response's
+reported model remains the source for the "Served by" label and token pricing.
+
 ## Proof (live, 2026-11-09)
 
 Each agent was invoked with `azd ai agent invoke` and checked against the source:
