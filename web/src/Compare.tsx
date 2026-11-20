@@ -30,8 +30,8 @@ const MATRIX: { row: string; cells: Record<Runtime, string> }[] = [
 export function Compare({ agents, studioReady, models }: { agents: AgentInfo[]; studioReady: boolean; models: ModelInfo[] }) {
   const candidates = agents.filter((a) => a.deployments.length > 1);
   const [agentId, setAgentId] = useState<string>("");
-  const [prompt, setPrompt] = useState("");
-  const [defaultQuestion, setDefaultQuestion] = useState("");
+  const [questions, setQuestions] = useState<string[]>([]);
+  const [defaultQuestions, setDefaultQuestions] = useState<string[]>([]);
   const [checked, setChecked] = useState(false);
   const [cols, setCols] = useState<Partial<Record<Runtime, Column>>>({});
   const [running, setRunning] = useState(false);
@@ -39,6 +39,8 @@ export function Compare({ agents, studioReady, models }: { agents: AgentInfo[]; 
   const abort = useRef<AbortController | null>(null);
 
   const agent = candidates.find((a) => a.id === agentId);
+  const prompt = questions.join("\n\n");
+  const defaultQuestion = defaultQuestions.join("\n\n");
 
   useEffect(() => {
     if (!agentId && candidates.length) setAgentId((candidates.find((a) => a.id === "seismicity-monitor") ?? candidates[0]).id);
@@ -47,20 +49,24 @@ export function Compare({ agents, studioReady, models }: { agents: AgentInfo[]; 
   useEffect(() => {
     if (!agentId) return;
     setCols({});
-    fetch(`/api/compare/case?agentId=${encodeURIComponent(agentId)}`)
+    setQuestions([]);
+    const ac = new AbortController();
+    fetch(`/api/compare/case?agentId=${encodeURIComponent(agentId)}`, { signal: ac.signal })
       .then((r) => r.json())
-      .then((c: { question: string; checked: boolean }) => {
-        setPrompt(c.question);
-        setDefaultQuestion(c.question);
+      .then((c: { questions: string[]; checked: boolean }) => {
+        if (ac.signal.aborted) return;
+        setQuestions(c.questions);
+        setDefaultQuestions(c.questions);
         setChecked(c.checked);
       })
       .catch(() => {});
+    return () => ac.abort();
   }, [agentId]);
 
   const patch = (rt: Runtime, fn: (c: Column) => Column) => setCols((prev) => ({ ...prev, [rt]: fn(prev[rt] ?? blank()) }));
 
-  const run = async () => {
-    if (!agent || running) return;
+  const run = async (prompt: string) => {
+    if (!agent || abort.current || !prompt.trim()) return;
     setRunning(true);
     setRanAt(new Date().toLocaleTimeString("en-US"));
     setCols(Object.fromEntries(agent.deployments.map((d) => [d.runtime, { ...blank(), status: "running" as const }])));
@@ -82,6 +88,7 @@ export function Compare({ agents, studioReady, models }: { agents: AgentInfo[]; 
     } catch (e) {
       if (!ac.signal.aborted) console.error(e);
     } finally {
+      abort.current = null;
       setRunning(false);
     }
   };
@@ -94,21 +101,30 @@ export function Compare({ agents, studioReady, models }: { agents: AgentInfo[]; 
     <div className="compare">
       <div className="compare-head">
         <h2>Compare the same agent across platforms</h2>
-        <p className="muted">The same complete prompt is sent to every deployment of an agent at the same moment. Each default prompt preserves the original question and adds two agent-specific questions. Each reply is timed, its steps are listed, its cost is labeled by how it was obtained, and (where available) the original source check is scored.</p>
+        <p className="muted">Ask one question or all questions across every deployment of an agent at the same moment. Each question is editable. Asking all sends the questions together as one complete prompt. Each reply is timed, its steps are listed, its cost is labeled by how it was obtained, and (where available) the original source check is scored.</p>
         <div className="chips">
           {candidates.map((a) => (
             <button key={a.id} className={`pick ${a.id === agentId ? "active" : ""}`} onClick={() => setAgentId(a.id)} disabled={running}>{a.icon} {a.name}</button>
           ))}
         </div>
         {agent && (
-          <form onSubmit={(e) => { e.preventDefault(); void run(); }} className="compare-form">
-            <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={6} disabled={running} aria-label="Prompt for every deployment" />
+          <form onSubmit={(e) => { e.preventDefault(); void run(prompt); }} className="compare-form">
+            {questions.map((question, i) => (
+              <div className="compare-question" key={i}>
+                <label htmlFor={`compare-question-${i}`}>Question {i + 1}{i === 0 ? " (original)" : ""}</label>
+                <textarea id={`compare-question-${i}`} value={question} onChange={(e) => setQuestions((prev) => prev.map((q, index) => index === i ? e.target.value : q))} rows={3} disabled={running} />
+                <div className="compare-actions">
+                  <button type="button" disabled={running || !question.trim()} onClick={() => void run(question)}>Ask question {i + 1}</button>
+                </div>
+              </div>
+            ))}
+            <p className="muted small">Each Ask button sends only that field's text to all {agent.deployments.length} platforms. Questions run independently; replace references to earlier questions if needed.</p>
             <div className="compare-actions">
-              <button type="submit" disabled={running || !prompt.trim()}>{running ? "Asking…" : `Ask all ${agent.deployments.length}`}</button>
+              <button type="submit" disabled={running || !prompt.trim()}>{running ? "Asking…" : `Ask all ${questions.length} questions`}</button>
               {running && <button type="button" onClick={() => abort.current?.abort()}>Stop</button>}
-              {prompt !== defaultQuestion && <button type="button" onClick={() => setPrompt(defaultQuestion)} disabled={running}>Use the default prompt</button>}
+              {prompt !== defaultQuestion && <button type="button" onClick={() => setQuestions(defaultQuestions)} disabled={running}>Use the default prompt</button>}
             </div>
-            <p className="muted small">{checked ? (prompt === defaultQuestion ? "Only the original USGS count, CISA CVE IDs or NWS alert names are accuracy-checked. The two added questions are not independently validated." : "Edited prompt: answers will not be accuracy-checked.") : "No independent accuracy check is defined for this agent; time, steps and cost are still compared."}{!studioReady && " Sign in to Copilot Studio (top right) first, or the two Studio columns will fail."}</p>
+            <p className="muted small">{checked ? "Only the unchanged original question is accuracy-checked, when asked alone or as part of the unchanged default prompt. Added questions and edited prompts are not independently validated." : "No independent accuracy check is defined for this agent; time, steps and cost are still compared."}{!studioReady && " Sign in to Copilot Studio (top right) first, or the two Studio columns will fail."}</p>
           </form>
         )}
       </div>

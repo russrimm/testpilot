@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import { agents, getAgent } from "./agents.js";
-import { compareQuestion, hasCheck, verdictFor } from "./compare.js";
+import { compareQuestion, compareQuestions, hasCheck, isCheckedComparePrompt, verdictFor } from "./compare.js";
 import { costFor, type TurnStats } from "./cost.js";
 import { RUNTIME_LABEL, deploymentsFor, type RuntimeKind } from "./deployments.js";
 import { FoundryRuntime } from "./foundry.js";
@@ -170,7 +170,7 @@ app.post<{ Body: { conversationId: string; agentId: string; message: string; mod
 app.get<{ Querystring: { agentId?: string } }>("/api/compare/case", async (req, reply) => {
   const agent = getAgent(req.query.agentId ?? "");
   if (!agent) return reply.code(404).send({ error: "Unknown agent" });
-  return { agentId: agent.id, question: compareQuestion(agent), checked: hasCheck(agent.id), deployments: deploymentsFor(agent) };
+  return { agentId: agent.id, question: compareQuestion(agent), questions: compareQuestions(agent), checked: hasCheck(agent.id), deployments: deploymentsFor(agent) };
 });
 
 /**
@@ -191,7 +191,7 @@ app.post<{ Body: { agentId: string; prompt?: string } }>("/api/compare/run", asy
     deploymentsFor(agent).map(async (d) => {
       const convId = `compare-${crypto.randomUUID()}`;
       const out = await execute(d.runtime, agent.id, convId, prompt, undefined, (event) => write({ runtime: d.runtime, event }), ac.signal);
-      const verdict = out.error ? ({ status: "unchecked", note: `No answer to check: ${out.error}`, truth: "" } as const) : prompt === compareQuestion(agent) ? await verdictFor(agent.id, out.answer) : ({ status: "unchecked", note: "Custom question: no independent check.", truth: "" } as const);
+      const verdict = out.error ? ({ status: "unchecked", note: `No answer to check: ${out.error}`, truth: "" } as const) : isCheckedComparePrompt(agent, prompt) ? await verdictFor(agent.id, out.answer) : ({ status: "unchecked", note: "Custom question: no independent check.", truth: "" } as const);
       write({ runtime: d.runtime, result: { stats: out.stats, verdict, answer: out.answer, error: out.error } });
       // Compare turns are one-shot; release their sessions.
       studio.reset(convId);
