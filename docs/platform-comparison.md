@@ -6,6 +6,12 @@ type. The app's **Compare** tab asks all of an agent's deployments the same ques
 platform: the answer, a check of the answer against the public source (for the three agents that have one), time, tool
 steps, and cost labeled by how it was obtained.
 
+Compare displays the original question and two follow-ups in individually editable fields. **Ask question 1**, **2**, or
+**3** sends only that field's text to every deployed platform; **Ask all 3 questions** sends all fields together as one
+combined prompt, not separate requests. Individual questions run independently, so edit references to earlier questions
+when context is needed. The unchanged original question can be accuracy-checked alone or within the unchanged default
+prompt; follow-ups and edited prompts are not independently validated. **Use the default prompt** restores all fields.
+
 | Tag | Platform | Agents here |
 |---|---|---|
 | Copilot SDK Agent | GitHub Copilot SDK session in this app, typed tools | 7 (six specialists and Mission Control) |

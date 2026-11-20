@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { PRICES, costFor } from "../server/cost.js";
 import { agents, missionControl } from "../server/agents.js";
-import { compareQuestion, hasCheck, scoreAlerts, scoreCount, scoreKev, verdictFor } from "../server/compare.js";
+import { compareQuestion, compareQuestions, hasCheck, isCheckedComparePrompt, scoreAlerts, scoreCount, scoreKev, verdictFor } from "../server/compare.js";
 import { deploymentsFor } from "../server/deployments.js";
 
 const zero = { aiCredits: 0, creditsReported: true, inputTokens: 0, cacheReadTokens: 0, outputTokens: 0, ok: true };
@@ -23,6 +23,26 @@ const followUpCoverage: Record<string, { topics: [RegExp, RegExp]; tools: string
 };
 
 const tests: [string, () => void | Promise<void>][] = [
+  ["structured questions preserve full original instructions and run-all ordering without punctuation parsing", () => {
+    for (const agent of agents.filter((a) => deploymentsFor(a).length > 1)) {
+      const questions = compareQuestions(agent);
+      assert.equal(questions.length, 3, agent.id);
+      assert.equal(questions[0], originals[agent.id] ?? agent.samplePrompts[0]);
+      assert.equal(questions.join("\n\n"), compareQuestion(agent));
+    }
+    assert.deepEqual(compareQuestions({ id: "future-agent", samplePrompts: ["First sentence? Keep these instructions.\nAnother line?"] }),
+      ["First sentence? Keep these instructions.\nAnother line?"]);
+  }],
+  ["only the unchanged original or full default prompt is eligible for its source check", () => {
+    for (const agent of agents.filter((a) => deploymentsFor(a).length > 1)) {
+      const questions = compareQuestions(agent);
+      assert.equal(isCheckedComparePrompt(agent, questions[0]), hasCheck(agent.id));
+      assert.equal(isCheckedComparePrompt(agent, compareQuestion(agent)), hasCheck(agent.id));
+      for (const question of questions.slice(1)) assert.equal(isCheckedComparePrompt(agent, question), false);
+      assert.equal(isCheckedComparePrompt(agent, `${questions[0]} Edited instructions.`), false);
+      assert.equal(isCheckedComparePrompt(agent, [questions[0], "Edited follow-up"].join("\n\n")), false);
+    }
+  }],
   ["every Compare candidate retains the original prompt and appends exactly two globally unique questions", () => {
     const candidates = agents.filter((a) => deploymentsFor(a).length > 1);
     assert.deepEqual(candidates.map((a) => a.id).sort(), Object.keys(followUpCoverage).sort());

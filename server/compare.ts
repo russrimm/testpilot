@@ -136,9 +136,15 @@ const additionalQuestions: Record<string, readonly [string, string]> = {
   ],
 };
 
+export const compareQuestions = (agent: Pick<AgentDefinition, "id" | "samplePrompts">) =>
+  [checks[agent.id]?.question ?? agent.samplePrompts[0], ...(additionalQuestions[agent.id] ?? [])];
+
 /** The complete default prompt shared by the Compare UI, API and benchmark runner. */
 export const compareQuestion = (agent: Pick<AgentDefinition, "id" | "samplePrompts">) =>
-  [checks[agent.id]?.question ?? agent.samplePrompts[0], ...(additionalQuestions[agent.id] ?? [])].join("\n\n");
+  compareQuestions(agent).join("\n\n");
+
+export const isCheckedComparePrompt = (agent: Pick<AgentDefinition, "id" | "samplePrompts">, prompt: string) =>
+  hasCheck(agent.id) && (prompt === compareQuestion(agent) || prompt === compareQuestions(agent)[0]);
 
 export const hasCheck = (agentId: string) => agentId in checks;
 
