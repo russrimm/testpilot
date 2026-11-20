@@ -163,7 +163,8 @@ export function App() {
       </header>
       {signInError && <div className="banner bad">⚠ {signInError}</div>}
       {live.error && <div className="banner bad">Model discovery failed: {live.error} <button type="button" onClick={() => void live.refresh(true)}>Refresh models</button></div>}
-      {view === "help" ? <Help /> : view === "monitor" ? <Monitor /> : view === "compare" ? <Compare agents={agents} studioReady={studio.signedIn} models={live.models} /> : (
+      <Compare agents={agents} studioReady={studio.signedIn} models={live.models} hidden={view !== "compare"} />
+      {view === "help" ? <Help /> : view === "monitor" ? <Monitor /> : view === "compare" ? null : (
       <>
       <div className="banner">Live data: agents query NYISO, NOAA/NWS, USGS, Open-Meteo, GitHub, Microsoft MSRC, CISA and FIRST.org in real time. Nothing is simulated; analysis is informational, not operational or financial advice.</div>
       <main>

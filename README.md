@@ -50,6 +50,8 @@ scripts use, so a card only exists when that agent is deployed. Foundry chat cal
 
 **Compare tab and cost.** Every reply in the chat shows its time, tool steps and cost, and each cost carries a label: **Measured** (service-reported), **Calculated** (reported tokens x a published price), **Estimated** (rate card; not a bill) or **Unknown**. The **Compare** tab asks all of an agent's platforms the same complete prompt at once: the original question plus two agent-specific questions. Only the original source check (USGS count, CISA CVE IDs or NWS alert names) is scored; the added questions are not independently validated. Prompts remain editable; edited prompts are not accuracy-checked. A scorecard and capability matrix accompany the answers. Results of a 3-run benchmark, the cost basis per platform and the cautions are in [docs/platform-comparison.md](docs/platform-comparison.md); rerun with `npm run compare`.
 
+Switching tabs keeps the Compare prompt, running comparison, and results intact until you run another comparison, select another agent, or reload the page. Comparisons continue streaming while another tab is open.
+
 **Documentation:** [docs/agents.md](docs/agents.md) shows each agent's prompt hierarchy (platform → shared parent prompt →
 original prompt → tools → deployment → user prompt) and both of its deployments, with the verbatim prompts. It is generated
 from the code by `npm run docs`, so rerun it after changing a prompt or redeploying.
@@ -105,6 +107,8 @@ Run `npm run setup` explicitly before other commands, such as a first `npm run b
 Checks: `npm run lint`, `npm run typecheck`, `npm run smoke` (server running; chats with all 7 agents and fails if a live
 tool wasn't called or returned an error), and `npm run audit` (static mock-data scan plus every tool's real HTTP
 requests and independent agreement checks, see [docs/proof.md](docs/proof.md)).
+
+Compare navigation regression: `npm run test:compare:browser` (dev server running on port 5173 and Microsoft Edge installed; override the URL with `BASE_URL`). This browser check uses a controlled stream and makes no billable agent requests.
 
 Optional: set `GITHUB_TOKEN` in `.env` to raise the GitHub API rate limit from 60 to 5,000 requests per hour.
 It is only used for public-repo reads against api.github.com.

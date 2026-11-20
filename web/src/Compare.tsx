@@ -27,7 +27,7 @@ const MATRIX: { row: string; cells: Record<Runtime, string> }[] = [
   { row: "Where users reach it", cells: { sdk: "This app", studio: "Teams, Microsoft 365 and web channels", "studio-gh": "Teams, Microsoft 365 and web channels", foundry: "Its Foundry agent endpoint" } },
 ];
 
-export function Compare({ agents, studioReady, models }: { agents: AgentInfo[]; studioReady: boolean; models: ModelInfo[] }) {
+export function Compare({ agents, studioReady, models, hidden = false }: { agents: AgentInfo[]; studioReady: boolean; models: ModelInfo[]; hidden?: boolean }) {
   const candidates = agents.filter((a) => a.deployments.length > 1);
   const [agentId, setAgentId] = useState<string>("");
   const [questions, setQuestions] = useState<string[]>([]);
@@ -98,7 +98,7 @@ export function Compare({ agents, studioReady, models }: { agents: AgentInfo[]; 
   const known = priced.map((c) => c.usd).filter((n): n is number => n !== null);
 
   return (
-    <div className="compare">
+    <div className="compare" hidden={hidden}>
       <div className="compare-head">
         <h2>Compare the same agent across platforms</h2>
         <p className="muted">Ask one question or all questions across every deployment of an agent at the same moment. Each question is editable. Asking all sends the questions together as one complete prompt. Each reply is timed, its steps are listed, its cost is labeled by how it was obtained, and (where available) the original source check is scored.</p>
