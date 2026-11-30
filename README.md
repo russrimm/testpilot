@@ -131,6 +131,19 @@ React UI (web/) --SSE--> Fastify (server/index.ts) --> ConversationManager (serv
 
 ## Copilot Studio agents
 
+### Build and deploy options
+
+| Option | Use it for | Project support |
+|---|---|---|
+| Power Platform CLI (`pac`), standard harness | Generate agent workspaces, pack and import solutions, then publish | `npm run studio:generate` and `npm run studio:deploy` (below) |
+| Power Platform CLI (`pac`), GitHub Copilot harness | Create and update modern `CliCopilot` agents | `npm run studio:gh`; see [docs/studio-harness.md](docs/studio-harness.md) |
+| Copilot Studio CLI (`msagent`, **preview**) | Build and edit local agent definitions with GitHub Copilot or another coding assistant, deploy a draft, evaluate, then publish | Manual workflow below; not integrated into this project's deployment scripts or gallery |
+
+`msagent` is another authoring and deployment option, not a separate agent runtime or gallery type.
+The existing deployed TestPilot agents and npm deployment commands continue to use `pac`.
+
+### Standard-harness agents with `pac`
+
 The same 6 specialist agents are published as real Copilot Studio custom agents (solution prefix `new`, names
 `Bropilot <Agent Name>`). `scripts/studio.ts` generates a workspace per agent in `copilot-studio/<agent>/`, then packs it,
 imports the solution and publishes it.
@@ -158,6 +171,62 @@ Notes:
 - Copilot Studio parses `{...}` in instructions as Power Fx; the generator fails fast if any appear. Instructions are
   limited to 8,000 characters (enforced).
 - A newly imported agent needs time to provision; publishing is retried automatically.
+
+### Local development with `msagent` (preview)
+
+The [Copilot Studio CLI](https://learn.microsoft.com/microsoft-365/copilot-managed-runtime/developer/agents/cli/?view=o365-worldwide)
+(`Microsoft.Agents.Hosting.Cli`) supports local files, source control, draft deployment, evaluations, and publishing.
+It is **preview software, not intended for production use**. Editing is local, but agent execution and evaluations use
+Copilot Studio cloud services; this is not an offline runtime.
+
+Prerequisites: .NET 10 SDK (includes the required .NET and ASP.NET Core runtimes), a work or school account with Copilot
+Studio access, and permission to create, publish, and use agents in an approved nonproduction Power Platform environment.
+Confirm licensing, available Copilot Credits, and cost controls before running agents or evaluations.
+
+The following is a standalone example, not a conversion of this repo's `pac` workspaces. Replace
+`<development-environment-id>` with your approved environment ID and choose a new project directory:
+
+```powershell
+dotnet tool install --global Microsoft.Agents.Hosting.Cli --prerelease
+msagent --version
+msagent auth login
+msagent env list
+msagent env select '<development-environment-id>'
+
+msagent agent create --agent-type MCSAgent `
+  --agent-name 'Incident Management Agent' `
+  --description 'Helps users describe and triage issues.' `
+  --initial-prompt 'Help users prepare an initial support ticket. Do not claim to submit tickets or access customer systems.' `
+  --environment-id '<development-environment-id>' `
+  --project 'C:\AgentProjects\IncidentManagement' --json
+```
+
+Edit and review the generated files manually or with GitHub Copilot. In the default scaffold, instructions are in
+`settings.mcs.yml` under `configuration.agentSettings.instructions.segments`. Then register a named target and upload a draft:
+
+```powershell
+msagent deployment create --project 'C:\AgentProjects\IncidentManagement' `
+  --agent-name 'Incident Management Agent' --deployment-name develop `
+  --deployment-type dev --environment-id '<development-environment-id>'
+
+msagent agent deploy --project 'C:\AgentProjects\IncidentManagement' `
+  --agent-name 'Incident Management Agent' --deployment-name develop --json
+```
+
+Registering the target saves local configuration; deploying uploads the definition to Copilot Studio without publishing.
+Review the draft and optionally evaluate it before making it available to users:
+
+```powershell
+msagent agent deploy --project 'C:\AgentProjects\IncidentManagement' `
+  --agent-name 'Incident Management Agent' --deployment-name develop --publish --json
+```
+
+Verify publication and intended user access in Copilot Studio. Terminal queries and the local playground require a
+published agent; live requests, evaluations, and connector actions can consume credits and change real data.
+Adding TestPilot's live-data tools also requires configuring the [hosted MCP server](docs/mcp.md) and authorized
+connections in the target environment; these commands do not attach those tools or register an app gallery card.
+See Microsoft's [create-and-deploy quickstart](https://learn.microsoft.com/microsoft-365/copilot-managed-runtime/developer/agents/cli/quickstart?view=o365-worldwide)
+and [connection guidance](https://learn.microsoft.com/microsoft-365/copilot-managed-runtime/developer/agents/cli/connections?view=o365-worldwide).
 
 ### Chatting with the Studio agents from this app
 
