@@ -2,8 +2,15 @@ node_modules/
 web/dist/
 copilot-studio/dist/
 .env
+.env.*
+!.env.example
 .msal-cache.json
 .azure/
+# Local credentials, private keys, and certificate bundles
+*.pem
+*.key
+*.pfx
+*.p12
 # Monitoring history (turns, upstream calls) is local runtime data
 data/
 
