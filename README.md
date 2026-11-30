@@ -232,6 +232,12 @@ Prerequisites: .NET 10 SDK (includes the required .NET and ASP.NET Core runtimes
 Studio access, and permission to create, publish, and use agents in an approved nonproduction Power Platform environment.
 Confirm licensing, available Copilot Credits, and cost controls before running agents or evaluations.
 
+Obtain CLI preview access and installation instructions from the publisher first. Plugin installation does not supply
+the CLI or grant package-feed access; the installation example below assumes your approved package source is configured.
+The [plugin README](https://github.com/microsoft/AgentHosting.Cli/tree/main/.github/plugins/msagent-assistant) also shows
+`dotnet tool install --global Microsoft.Agents.Hosting.Cli --prerelease --add-source "<approved-msagent-package-source>"`
+for publishers that supply a separate feed. Do not substitute an unverified feed.
+
 The following is a standalone example, not a conversion of this repo's `pac` workspaces. Replace
 `<development-environment-id>` with your approved environment ID and choose a new project directory:
 
@@ -276,6 +282,59 @@ Adding TestPilot's live-data tools also requires configuring the [hosted MCP ser
 connections in the target environment; these commands do not attach those tools or register an app gallery card.
 See Microsoft's [create-and-deploy quickstart](https://learn.microsoft.com/microsoft-365/copilot-managed-runtime/developer/agents/cli/quickstart?view=o365-worldwide)
 and [connection guidance](https://learn.microsoft.com/microsoft-365/copilot-managed-runtime/developer/agents/cli/connections?view=o365-worldwide).
+
+#### Coding-assistant plugin and in-app chat
+
+These are **optional upstream tools, not TestPilot features or integrations**. The CLI performs cloud operations;
+the [`msagent-assistant` plugin](https://github.com/microsoft/AgentHosting.Cli/tree/main/.github/plugins/msagent-assistant)
+guides a coding assistant; its
+[Copilot Studio chat canvas](https://github.com/microsoft/AgentHosting.Cli/blob/main/.github/plugins/msagent-assistant/extensions/copilot-studio-chat/README.md)
+adds a separate conversation pane in the GitHub Copilot app.
+
+| Layer | Important capabilities and boundaries |
+|---|---|
+| CLI (`msagent`) | Local agent definitions, draft deployment, evaluations, explicit publication, terminal queries, and a local playground connected to a published cloud agent. Draft upload is not publication. |
+| Coding-assistant plugin | Create, edit, validate, clone, pull, deploy, publish, and delete agents through target-aware workflows; migrate agents to the GitHub Copilot harness. Migration uses a separate registered project and unpublished development draft, not in-place source replacement. |
+| Plugin authoring skills | Add knowledge, author/import Agent Skills, and configure Microsoft Teams or Microsoft 365 Copilot channels for CLI-authored MCS agents on the GitHub Copilot harness. Channel/skill authoring remains local until separately authorized deployment/publication; channel configuration does not grant user access. |
+| Copilot Studio chat canvas | Stream Markdown replies through `msagent test ask --json`, attach files, save returned files, and inspect raw activities, tool events, and CLI responses in searchable Debug views. Available only in Copilot app hosts with extension canvases; Copilot CLI does not display it. |
+
+Install the plugin through a supported coding-assistant host, using its plugin commands (not a PowerShell command):
+
+```text
+/plugin marketplace add microsoft/AgentHosting.Cli
+/plugin install msagent-assistant@copilot-studio-cli-plugin
+```
+
+The plugin declares **Node.js 22+**, separately installed compatible `msagent`, and its required .NET/ASP.NET Core
+runtimes. Migration with connector-backed tools also needs the CLI's `deployment connection add`, `list`, and `update`
+capabilities and approved target connections; it does not rebind the source agent's connections. Review generated YAML:
+the plugin is work in progress, schemas can change, and generated output may contain unsupported patterns.
+
+For the canvas, use a selected **public-cloud, production-ring CLI account** with environment and agent invocation
+access, a published agent, publisher-approved live-testing access, and CLI support for `test ask --start-conversation`
+and `test ask --file`. Production ring describes the CLI service target, not permission to use a production business
+environment. The canvas README specifies sign-in with `msagent auth create`; the
+[CLI live-testing guide](https://learn.microsoft.com/microsoft-365/copilot-managed-runtime/developer/agents/cli/live-testing?view=o365-worldwide)
+uses `msagent auth login`. These sources describe different command contracts: check your approved build's help and
+compatibility before proceeding rather than assuming the commands are interchangeable. Installing the plugin does not
+enable missing capabilities or authorize sign-in, feature flags, deployment, or publication.
+
+**Canvas limits and privacy:** messages are limited to 16,000 characters, retained chat to 100 messages and roughly
+one million characters including metadata, and requests to two minutes. HTML and Adaptive Cards are not rendered;
+Markdown images appear as alt text. Attach at most five files totaling 10 MiB per message; returned files are limited
+to 10 MiB each and must be inline data or publicly accessible HTTPS links, not private-network or sign-in-required links.
+Returned files save to the extension host's Downloads folder without being opened or overwriting existing files.
+Older/reloaded file references can become unavailable.
+
+The Copilot app can read the retained transcript, including messages typed in the panel. Debug retains up to 1 MB of
+raw responses and can contain sensitive business data; conversation artifacts are saved under
+`$COPILOT_HOME/extensions/copilot-studio-chat/artifacts/started/`. Closing the panel clears its displayed chat history,
+not a promise to erase saved artifacts. Credentials stay in the CLI's secure cache; keep secrets out of messages.
+Start a new chat after switching accounts or when delivery is uncertain; do not blindly retry potentially
+side-effecting actions. Opening a conversation and sending messages are live operations that can consume credits.
+See the linked upstream READMEs for current details and
+[host compatibility evidence](https://github.com/microsoft/AgentHosting.Cli/blob/main/.github/plugins/msagent-assistant/COMPATIBILITY.md);
+documented packaging does not establish full runtime parity across hosts.
 
 ### Chatting with the Studio agents from this app
 
