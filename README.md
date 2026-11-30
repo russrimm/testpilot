@@ -1,14 +1,37 @@
-# TestPilot — live-data agents on the Copilot SDK and Copilot Studio
+# TestPilot — live-data agents across Copilot SDK, Copilot Studio, and Microsoft Foundry
 
 > **Naming.** This project was called *Bropilot* until 2026-11-10. The code, app, docs and metrics are now TestPilot. The
 > already-deployed cloud agents keep their original names because Copilot Studio schema names (`new_Bropilot...`), Foundry
 > and Azure resource names (`bropilot-harness`, `rg-bropilot-harness`) and the MCP tool's name ("Bropilot data tools") cannot
 > be renamed in place. Those names still appear in the docs where they identify a real resource.
 
-A web app with 6 live-data specialist agents plus a **Mission Control** orchestrator that work on **real, live data** (no mock data, no API keys). Each is a
+A React/Fastify showcase with 6 live-data specialist agents plus a **Mission Control** orchestrator that work on **real, live data**, not simulated answers. Each is a
 `@github/copilot-sdk` session with its own system prompt and typed tools that call public APIs, and each specialist is also
-published as a Microsoft Copilot Studio agent. Streaming chat plus a **tool-call trace** show exactly what each agent
+represented by Microsoft Copilot Studio and Microsoft Foundry definitions. Streaming SDK chat plus a **tool-call trace** show exactly what each agent
 fetched.
+
+**Start locally with the Copilot SDK; add cloud platforms only if you need them.** Public data sources do not require API
+keys for the included examples, but agent execution requires your own authorized account and can consume paid credits.
+The author's cloud deployments, credentials, and subscriptions are not included. Gallery entries describe configured
+deployments, not a guarantee that those agents exist in your environment.
+
+[Quick start](#run) · [Screenshots](#screenshots) · [Contributing](CONTRIBUTING.md) · [Live-data proof](docs/proof.md)
+
+## Screenshots
+
+These are real captures from earlier versions, before the Bropilot-to-TestPilot rename. They illustrate the gallery and
+SDK tool trace, not today's data, prices, deployment availability, or exact current layout. No screenshots were fabricated.
+
+![Agent gallery with platform filters, Grid and Market Analyst selected, and three suggested NYISO questions.](docs/new-chat.png)
+
+*Browse specialists by industry and runtime, then choose a starter question or write your own.*
+
+![Induced Seismicity Monitor showing an expanded USGS earthquake tool call, its query arguments, and a sourced answer with magnitude and weekly event tables.](docs/proof/02-seismicity-monitor-app-1-tool-calls.png)
+
+*Inspect the actual tool arguments and returned source data alongside the answer. See the [proof gallery](docs/proof.md)
+for the original captures and source comparisons.*
+
+## Agents and platforms
 
 | Vertical | Agent | Live data source |
 |---|---|---|
@@ -42,13 +65,13 @@ a separate agent on that platform, not one agent with several harnesses:
 |---|---|---|---|
 | **Copilot SDK Agent** | A GitHub Copilot SDK session in this app with typed live-data tools | 7 | this README |
 | **Standard Harness Agent** | Copilot Studio agent on the standard harness (topics, generative answers) | 6 | [docs/agents.md](docs/agents.md) |
-| **Microsoft Copilot Harness Agent** | Copilot Studio agent on the GitHub Copilot harness (`CliCopilot`) | 3 | [docs/studio-harness.md](docs/studio-harness.md) |
-| **Microsoft Foundry Agent** | Foundry Prompt agent on the managed Copilot harness, reached through its Responses endpoint | 3 | [docs/harness.md](docs/harness.md) |
+| **Microsoft Copilot Harness Agent** | Copilot Studio agent on the GitHub Copilot harness (`CliCopilot`) | 6 | [docs/studio-harness.md](docs/studio-harness.md) |
+| **Microsoft Foundry Agent** | Foundry Prompt agent on the managed Copilot harness, reached through its Responses endpoint | 6 | [docs/harness.md](docs/harness.md) |
 
 Selecting a card chats with that exact agent. Each agent keeps its own conversation while you browse other cards (a reply keeps streaming in the background); use **New chat** to clear it, and note the model is fixed per chat. Tags come from `server/deployments.ts`, which reads the same tables the deploy
-scripts use, so a card only exists when that agent is deployed. Foundry chat calls the agent's Responses endpoint with your Azure CLI sign-in (project endpoint from the azd environment in `foundry-harness/`, or `FOUNDRY_PROJECT_ENDPOINT`); replies arrive whole and include the tool steps and token usage.
+scripts use; these are static definitions, not live deployment discovery. Foundry chat calls the agent's Responses endpoint with your Azure CLI sign-in (project endpoint from the azd environment in `foundry-harness/`, or `FOUNDRY_PROJECT_ENDPOINT`); replies arrive whole and include the tool steps and token usage.
 
-**Compare tab and cost.** Every reply in the chat shows its time, tool steps and cost, and each cost carries a label: **Measured** (service-reported), **Calculated** (reported tokens x a published price), **Estimated** (rate card; not a bill) or **Unknown**. The **Compare** tab asks all of an agent's platforms the same complete prompt at once: the original question plus two agent-specific questions. Only the original source check (USGS count, CISA CVE IDs or NWS alert names) is scored; the added questions are not independently validated. Prompts remain editable; edited prompts are not accuracy-checked. A scorecard and capability matrix accompany the answers. Results of a 3-run benchmark, the cost basis per platform and the cautions are in [docs/platform-comparison.md](docs/platform-comparison.md); rerun with `npm run compare`.
+**Compare tab and cost.** Every reply in the chat shows its time, tool steps and cost, and each cost carries a label: **Measured** (service-reported), **Calculated** (reported tokens x a published price), **Estimated** (rate card; not a bill) or **Unknown**. The **Compare** tab can ask an original question, either of two agent-specific questions, or all three across an agent's platforms. Only the unchanged original source-check question (USGS count, CISA CVE IDs or NWS alert names) is scored; the added questions are not independently validated. Prompts remain editable; edited prompts are not accuracy-checked. A scorecard and capability matrix accompany the answers. Results of a 3-run benchmark, the cost basis per platform and the cautions are in [docs/platform-comparison.md](docs/platform-comparison.md); rerun with `npm run compare`.
 
 Switching tabs keeps the Compare prompt, running comparison, and results intact until you run another comparison, select another agent, or reload the page. Comparisons continue streaming while another tab is open.
 
@@ -76,7 +99,7 @@ LinkedIn and GitHub profile, and links to the repository, documentation, and iss
 See [docs/mcp.md](docs/mcp.md); verify with `npm run mcp:test`.
 
 **Models:** every card shows which AI model that agent uses (read live from each platform, labeled configured or
-confirmed), with warnings for a retiring model (GPT-5 Chat on the Standard agents retires 2026-11-12) and for agents whose
+confirmed), with retirement warnings and warnings for agents whose
 model differs from their siblings. Open **Change model** on any agent to select from its harness's live catalog after a review
 step. SDK choices are saved independently per agent for new chats, Compare and delegated specialist sessions; existing chats
 keep their model. Studio uses environment catalogs, and Foundry discovers eligible account models and deployments rather than
@@ -84,16 +107,41 @@ a fixed list. See [docs/models.md](docs/models.md).
 
 ## Run
 
-Prerequisites: Node `^20.19` or `>=22.12`, and an authenticated GitHub Copilot environment
-(e.g. `gh auth login`, or `GH_TOKEN` set). The SDK bundles its runtime. No data-source keys are needed.
+Prerequisites: Git, Node.js `^20.19` or `>=22.12` with npm, network access to the public data sources, and a GitHub account
+with Copilot access authorized for the SDK runtime. Sign in with the [GitHub CLI](https://cli.github.com/) (`gh auth login`),
+or supply a supported Copilot credential through `GH_TOKEN` in your shell. An arbitrary GitHub API token is not a
+substitute for Copilot entitlement. The SDK bundles its runtime. Azure, Power Platform, and data-source API keys are not
+required for SDK-only chat.
 
-```bash
-npm install
+```powershell
+git clone https://github.com/russrimm/testpilot.git
+cd testpilot
+npm ci
+gh auth login      # if not already authenticated for your intended account
 npm run build      # builds the web UI
 npm start          # http://127.0.0.1:3001
 ```
 
-Development with hot reload (UI on http://localhost:5173, API on 3001): `npm run dev`
+Open http://127.0.0.1:3001, choose **Copilot SDK** in the type filter, select a specialist, and try a suggested question.
+Chat sends real requests using your account. The local web app is a trusted single-user development tool, not a
+multi-user hosted service: keep it on loopback and do not expose it through a tunnel or public reverse proxy.
+
+Development with hot reload (UI on http://localhost:5173, API on 3001): `npm run dev`.
+
+**Optional configuration:** SDK-only use needs no `.env`. To configure optional platforms, copy `.env.example` to `.env`
+(`Copy-Item .env.example .env` in PowerShell) and uncomment only the settings you need. Use your own resource IDs and
+credentials; never copy values from historical deployment docs. `GITHUB_TOKEN` only raises the GitHub data-source rate
+limit; it is separate from the SDK's Copilot authentication.
+
+| Runtime | Additional requirements |
+|---|---|
+| Copilot SDK | Authorized GitHub Copilot account; no cloud deployment needed |
+| Copilot Studio (either harness) | Your own approved Power Platform environment, published agents matching the configured schema names, Entra public-client app and delegated consent; see [Studio setup](#chatting-with-the-studio-agents-from-this-app) |
+| Microsoft Foundry | Your own project and matching deployed agent definitions, Azure CLI sign-in with project access, and `FOUNDRY_PROJECT_ENDPOINT` or local azd configuration; see [Foundry setup](docs/harness.md) |
+
+**Troubleshooting:** a disconnected Copilot status requires checking your account's sign-in and entitlement. Cloud-agent
+errors on a fresh clone usually mean that platform has not been configured or deployed in your environment; use the SDK
+filter first. Upstream API errors and rate limits are surfaced in tool results, not replaced with sample data.
 
 **New worktrees:** `npm run dev` and `npm start` automatically run `npm run setup` first, using plain Node so it
 works before dependencies are installed. Setup runs `npm ci` if a declared dependency is missing, then restores
@@ -108,7 +156,8 @@ Checks: `npm run lint`, `npm run typecheck`, `npm run smoke` (server running; ch
 tool wasn't called or returned an error), and `npm run audit` (static mock-data scan plus every tool's real HTTP
 requests and independent agreement checks, see [docs/proof.md](docs/proof.md)).
 
-Compare navigation regression: `npm run test:compare:browser` (dev server running on port 5173 and Microsoft Edge installed; override the URL with `BASE_URL`). This browser check uses a controlled stream and makes no billable agent requests.
+Compare navigation regression: `npm run test:compare:browser` (Microsoft Edge installed; starts its own temporary Vite
+server). This browser check uses a controlled stream and makes no billable agent requests.
 
 Optional: set `GITHUB_TOKEN` in `.env` to raise the GitHub API rate limit from 60 to 5,000 requests per hour.
 It is only used for public-repo reads against api.github.com.
@@ -230,15 +279,16 @@ and [connection guidance](https://learn.microsoft.com/microsoft-365/copilot-mana
 
 ### Chatting with the Studio agents from this app
 
-The header has a **Copilot SDK / Copilot Studio** toggle. In Studio mode the server talks to the published agent through
-`@microsoft/agents-copilotstudio-client`, signing in as you (delegated auth, no secrets stored).
+Select a **Standard Harness** or **Microsoft Copilot Harness** gallery card to chat with a Studio agent. The server talks
+to the published agent through `@microsoft/agents-copilotstudio-client`, signing in as you with delegated auth.
 
 One-time setup (values live in the gitignored `.env`, see `.env.example`):
 1. Entra app registration: single-tenant, public client, redirect URI `http://localhost`, delegated permission
    **Power Platform API → `CopilotStudio.Copilots.Invoke`**, with admin consent.
 2. Set `STUDIO_ENVIRONMENT_ID` (`pac env who`), `STUDIO_TENANT_ID` and `STUDIO_CLIENT_ID`.
-3. Start the app, switch to *Copilot Studio*, click **Sign in to Copilot Studio** and complete the browser prompt.
-   The refresh token is cached in `.msal-cache.json` (gitignored), so this is needed once.
+3. Start the app, select a Studio agent, click **Sign in to Copilot Studio** and complete the browser prompt.
+   The refresh token is cached in `.msal-cache.json` (gitignored). Protect this file like a credential; sign-in may need
+   renewal when the cached session expires.
 
 The Azure CLI's own token is not accepted by these agents (HTTP 403), which is why the app registration is required.
 Studio replies arrive as whole messages (no tool-call trace), unlike the SDK runtime.
@@ -256,3 +306,12 @@ maps directly: `consult_agent` is an agent-as-tool call, and a Python/.NET servi
 the [MCP server](docs/mcp.md) as another backend.
 
 The Copilot SDK is in technical preview and package names may change during the Microsoft transition.
+
+## Contributing and release status
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for local checks, generated files, safe issue reports, and the publication checklist.
+The benchmark and deployment documents describe historical runs, not a service-level or accuracy guarantee.
+
+**License decision pending:** this repository currently has no license file. Do not assume that public visibility grants
+permission to reuse or redistribute its code, screenshots, or media. The maintainer must approve a license and confirm
+asset rights before release. Third-party APIs, products, and dependencies retain their own terms.
