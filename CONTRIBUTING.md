@@ -14,13 +14,15 @@ npm test
 npm run build
 ```
 
-`npm run test:compare:browser` requires Microsoft Edge and starts its own temporary Vite server. Its controlled responses
-are browser-test fixtures, not the live application data path.
+`npm run test:compare:browser` and `npm run test:builder:browser` require Microsoft Edge and start their own temporary Vite
+server. Their controlled responses are browser-test fixtures, not the live application data path; the Build tab test uses a
+stand-in for the `msagent` CLI and needs no sign-in.
 
 `npm run smoke`, `npm run compare`, `npm run cost`, and `npm run proof` make live agent requests and can incur charges.
 Smoke and proof require the app server to be running; proof also requires Microsoft Edge. `npm run audit` makes real
 requests to public data sources; it is not a dependency vulnerability audit. Do not run deployment, publication, deletion,
-or model-change commands against an environment you are not authorized to modify.
+or model-change commands, or the Build tab's deploy, publish, test and remove actions, against an environment you are not
+authorized to modify.
 
 ## Changes and documentation
 

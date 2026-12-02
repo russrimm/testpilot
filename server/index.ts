@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import { agents, getAgent } from "./agents.js";
+import { BuilderService, registerBuilderRoutes } from "./builder.js";
 import { compareQuestion, compareQuestions, hasCheck, isCheckedComparePrompt, verdictFor } from "./compare.js";
 import { costFor, type TurnStats } from "./cost.js";
 import { RUNTIME_LABEL, deploymentsFor, type RuntimeKind } from "./deployments.js";
@@ -21,6 +22,8 @@ const manager = new ConversationManager();
 const studio = new StudioRuntime();
 const foundry = new FoundryRuntime();
 const telemetry = new Telemetry(process.env.TESTPILOT_DATA_DIR ?? join(root, "data"));
+// Copilot Studio agent builder (msagent CLI). Projects are local files under data/builder unless MSAGENT_PROJECTS_DIR says otherwise.
+const builder = new BuilderService({ root: process.env.MSAGENT_PROJECTS_DIR ?? join(process.env.TESTPILOT_DATA_DIR ?? join(root, "data"), "builder") });
 manager.telemetry = telemetry;
 telemetry.copilotCheck = async () => {
   const s = await manager.authStatus();
@@ -35,6 +38,9 @@ app.get("/metrics", async (_req, reply) => reply.header("Content-Type", "text/pl
 
 // MCP endpoint (Streamable HTTP, stateless): exposes the same live-data tools to any MCP client, such as Copilot Studio.
 registerMcpRoutes(app);
+
+// Copilot Studio agent builder: drives the msagent CLI. Guarded to localhost requests; see server/builder.ts.
+await registerBuilderRoutes(app, builder);
 
 app.get("/api/agents", async () =>
   agents.map(({ prompt, tools, ...a }) => ({
@@ -219,6 +225,7 @@ telemetry.startProbes();
 
 const shutdown = async () => {
   telemetry.stop();
+  builder.dispose();
   await app.close();
   await manager.shutdown();
   process.exit(0);

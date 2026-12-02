@@ -15,6 +15,7 @@ export function Help() {
             <li>Switch cards without losing your conversations. Replies keep streaming while you browse.</li>
           </ol>
           <p>Use <strong>Compare</strong> to ask an agent's platforms the same prompt: the original question plus two agent-specific questions. Prompts are editable; only the default prompt's original source check is scored where available, not the added questions. Open <strong>Monitoring</strong> for live health, latency, usage, and tool errors.</p>
+          <p>Use <strong>Build</strong> to create your own Copilot Studio agent with Microsoft's preview <code>msagent</code> CLI: sign in, pick a nonproduction environment, write or start from instructions, then deploy a draft, publish when ready, and test it. Uploading, publishing, and deleting each ask first, and live requests can use Copilot Credits.</p>
           <p>Answers are informational, not operational or financial advice. Check cited sources and timestamps before acting.</p>
         </section>
         <section className="panel" aria-labelledby="help-author">

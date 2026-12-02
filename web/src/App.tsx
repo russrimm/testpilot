@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RUNTIME_LABEL, VERTICALS, streamChat, type AgentInfo, type ChatMessage, type Runtime, type StudioStatus, type Vertical } from "./api";
 import { Markdown } from "./Markdown";
 import { Compare } from "./Compare";
+import { Builder } from "./Builder";
 import { StatsLine } from "./Stats";
 import { Monitor } from "./Monitor";
 import { Help } from "./Help";
@@ -20,10 +21,15 @@ interface ChatState {
 }
 const blankChat = (model: string): ChatState => ({ conversationId: crypto.randomUUID(), model, messages: [], busy: false, draft: "" });
 
+type View = "agents" | "monitor" | "compare" | "build" | "help";
+
 export function App() {
-  const [view, setViewState] = useState<"agents" | "monitor" | "compare" | "help">(() => (location.hash === "#monitor" ? "monitor" : location.hash === "#compare" ? "compare" : location.hash === "#help" ? "help" : "agents"));
-  const setView = (v: "agents" | "monitor" | "compare" | "help") => {
+  const [view, setViewState] = useState<View>(() => (location.hash === "#monitor" ? "monitor" : location.hash === "#compare" ? "compare" : location.hash === "#build" ? "build" : location.hash === "#help" ? "help" : "agents"));
+  // The builder starts the msagent CLI to read its status, so it is mounted only once someone opens it, and then kept so its work survives tab switches.
+  const [builderOpened, setBuilderOpened] = useState(view === "build");
+  const setView = (v: View) => {
     setViewState(v);
+    if (v === "build") setBuilderOpened(true);
     history.replaceState(null, "", v === "agents" ? "#" : `#${v}`);
   };
   const [health, setHealth] = useState<string>("idle");
@@ -148,6 +154,7 @@ export function App() {
         <div className="segmented tabs" role="tablist" aria-label="View">
           <button role="tab" aria-selected={view === "agents"} className={view === "agents" ? "active" : ""} onClick={() => setView("agents")}>Agents</button>
           <button role="tab" aria-selected={view === "compare"} className={view === "compare" ? "active" : ""} onClick={() => setView("compare")}>Compare</button>
+          <button role="tab" aria-selected={view === "build"} className={view === "build" ? "active" : ""} onClick={() => setView("build")}>Build</button>
           <button role="tab" aria-selected={view === "monitor"} className={view === "monitor" ? "active" : ""} onClick={() => setView("monitor")}>
             Monitoring <span className={`health-dot ${health}`} aria-label={`health: ${health}`}>{HEALTH_DOT[health] ?? "○"}</span>
           </button>
@@ -164,7 +171,8 @@ export function App() {
       {signInError && <div className="banner bad">⚠ {signInError}</div>}
       {live.error && <div className="banner bad">Model discovery failed: {live.error} <button type="button" onClick={() => void live.refresh(true)}>Refresh models</button></div>}
       <Compare agents={agents} studioReady={studio.signedIn} models={live.models} hidden={view !== "compare"} />
-      {view === "help" ? <Help /> : view === "monitor" ? <Monitor /> : view === "compare" ? null : (
+      {builderOpened && <Builder hidden={view !== "build"} />}
+      {view === "help" ? <Help /> : view === "monitor" ? <Monitor /> : view === "compare" || view === "build" ? null : (
       <>
       <div className="banner">Live data: agents query NYISO, NOAA/NWS, USGS, Open-Meteo, GitHub, Microsoft MSRC, CISA and FIRST.org in real time. Nothing is simulated; analysis is informational, not operational or financial advice.</div>
       <main>
