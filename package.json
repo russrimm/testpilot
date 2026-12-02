@@ -16,10 +16,11 @@
     "docs": "tsx scripts/docs.ts",
     "proof": "tsx scripts/proof.ts",
     "monitor:shot": "tsx scripts/monitor-shot.ts",
-    "test": "node --test scripts/setup-test.mjs scripts/source-latency-test.mjs && tsx scripts/monitor-test.ts && tsx scripts/compare-test.ts && tsx scripts/mcp-auth-test.ts && tsx scripts/deployments-test.ts && tsx scripts/models-test.ts && tsx scripts/studio-tools-test.ts",
+    "test": "node --test scripts/setup-test.mjs scripts/source-latency-test.mjs && tsx scripts/monitor-test.ts && tsx scripts/compare-test.ts && tsx scripts/mcp-auth-test.ts && tsx scripts/deployments-test.ts && tsx scripts/models-test.ts && tsx scripts/studio-tools-test.ts && tsx scripts/builder-test.ts",
     "test:compare:browser": "node scripts/compare-browser-test.mjs",
     "audit": "tsx scripts/audit.ts",
     "test:compare:browser": "tsx scripts/compare-browser-test.ts",
+    "test:builder:browser": "tsx scripts/builder-browser-test.ts",
     "mcp": "tsx server/mcp-stdio.ts",
     "mcp:http": "tsx --env-file-if-exists=.env server/mcp-http.ts",
     "mcp:check": "tsx --env-file-if-exists=.env scripts/mcp-host-check.ts",
@@ -47,6 +48,7 @@
     "fastify": "^5.12.7",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -105,6 +105,11 @@ step. SDK choices are saved independently per agent for new chats, Compare and d
 keep their model. Studio uses environment catalogs, and Foundry discovers eligible account models and deployments rather than
 a fixed list. See [docs/models.md](docs/models.md).
 
+**Build agents:** the **Build** tab creates, edits, deploys, publishes and tests Copilot Studio agents with Microsoft's
+`msagent` CLI (preview), starting from a blank agent or one of the specialists' instructions. It runs the CLI on your
+computer as your signed-in account, and uploading, publishing and deleting each ask first. Built agents are not added to
+the gallery. See [docs/builder.md](docs/builder.md).
+
 ## Run
 
 Prerequisites: Git, Node.js `^20.19` or `>=22.12` with npm, network access to the public data sources, and a GitHub account
@@ -138,6 +143,7 @@ limit; it is separate from the SDK's Copilot authentication.
 | Copilot SDK | Authorized GitHub Copilot account; no cloud deployment needed |
 | Copilot Studio (either harness) | Your own approved Power Platform environment, published agents matching the configured schema names, Entra public-client app and delegated consent; see [Studio setup](#chatting-with-the-studio-agents-from-this-app) |
 | Microsoft Foundry | Your own project and matching deployed agent definitions, Azure CLI sign-in with project access, and `FOUNDRY_PROJECT_ENDPOINT` or local azd configuration; see [Foundry setup](docs/harness.md) |
+| Build tab (Copilot Studio agents) | The .NET 10 SDK and the preview `msagent` CLI, plus a work or school account that can create agents in a nonproduction Power Platform environment; see [docs/builder.md](docs/builder.md) |
 
 **Troubleshooting:** a disconnected Copilot status requires checking your account's sign-in and entitlement. Cloud-agent
 errors on a fresh clone usually mean that platform has not been configured or deployed in your environment; use the SDK
@@ -158,6 +164,10 @@ requests and independent agreement checks, see [docs/proof.md](docs/proof.md)).
 
 Compare navigation regression: `npm run test:compare:browser` (Microsoft Edge installed; starts its own temporary Vite
 server). This browser check uses a controlled stream and makes no billable agent requests.
+
+Build tab regression: `npm run test:builder:browser` (Microsoft Edge installed). It drives the Build tab against a stand-in
+for the `msagent` CLI, so it needs no sign-in or Copilot Studio environment and makes no billable requests. The offline
+`npm test` suite includes the builder's own tests.
 
 Optional: set `GITHUB_TOKEN` in `.env` to raise the GitHub API rate limit from 60 to 5,000 requests per hour.
 It is only used for public-repo reads against api.github.com.
@@ -186,9 +196,10 @@ React UI (web/) --SSE--> Fastify (server/index.ts) --> ConversationManager (serv
 |---|---|---|
 | Power Platform CLI (`pac`), standard harness | Generate agent workspaces, pack and import solutions, then publish | `npm run studio:generate` and `npm run studio:deploy` (below) |
 | Power Platform CLI (`pac`), GitHub Copilot harness | Create and update modern `CliCopilot` agents | `npm run studio:gh`; see [docs/studio-harness.md](docs/studio-harness.md) |
-| Copilot Studio CLI (`msagent`, **preview**) | Build and edit local agent definitions with GitHub Copilot or another coding assistant, deploy a draft, evaluate, then publish | Manual workflow below; not integrated into this project's deployment scripts or gallery |
+| Copilot Studio CLI (`msagent`, **preview**) | Build and edit local agent definitions with GitHub Copilot or another coding assistant, deploy a draft, evaluate, then publish | The **Build** tab ([docs/builder.md](docs/builder.md)), or the manual workflow below. Not part of this project's deployment scripts or gallery |
 
-`msagent` is another authoring and deployment option, not a separate agent runtime or gallery type.
+`msagent` is another authoring and deployment option, not a separate agent runtime or gallery type. The **Build** tab runs
+it for you, with confirmation steps for anything that changes Copilot Studio.
 The existing deployed TestPilot agents and npm deployment commands continue to use `pac`.
 
 ### Standard-harness agents with `pac`
@@ -223,6 +234,9 @@ Notes:
 
 ### Local development with `msagent` (preview)
 
+The **Build** tab ([docs/builder.md](docs/builder.md)) runs the commands below for you, with a confirmation before anything
+is uploaded, published, or deleted. This section is the same workflow done by hand.
+
 The [Copilot Studio CLI](https://learn.microsoft.com/microsoft-365/copilot-managed-runtime/developer/agents/cli/?view=o365-worldwide)
 (`Microsoft.Agents.Hosting.Cli`) supports local files, source control, draft deployment, evaluations, and publishing.
 It is **preview software, not intended for production use**. Editing is local, but agent execution and evaluations use
@@ -244,7 +258,7 @@ The following is a standalone example, not a conversion of this repo's `pac` wor
 ```powershell
 dotnet tool install --global Microsoft.Agents.Hosting.Cli --prerelease
 msagent --version
-msagent auth login
+msagent auth create   # signs in; older builds used `auth login`, which current builds no longer have
 msagent env list
 msagent env select '<development-environment-id>'
 
