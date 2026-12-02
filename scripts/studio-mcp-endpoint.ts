@@ -11,6 +11,7 @@ import { expectedTools, scopeHarnessMcp } from "../server/studioTools.js";
 const endpoint = process.argv[2];
 if (!endpoint) throw new Error("Usage: tsx --env-file=.env scripts/studio-mcp-endpoint.ts https://<host>/mcp");
 const url = new URL(endpoint);
+const PLACEHOLDER_HOST = "your-mcp-host.example.com";
 if (url.protocol !== "https:" || url.pathname !== "/mcp" || url.search || url.hash || url.username || url.password) {
   throw new Error("Supply an HTTPS MCP endpoint without credentials, query, or fragment.");
 }
@@ -102,7 +103,7 @@ for (const agent of studioGhAgents) {
     if (!entry.isDirectory()) continue;
     const path = join(dir, entry.name, "openapidefinition.json");
     const definition = readDefinition(path);
-    if (definition.paths["/mcp"] && (definition.host.endsWith(".devtunnels.ms") || definition.host === url.host)) {
+    if (definition.paths["/mcp"] && (definition.host.endsWith(".devtunnels.ms") || definition.host === PLACEHOLDER_HOST || definition.host === url.host)) {
       writeFileSync(path, `${JSON.stringify({ ...definition, host: url.host, schemes: ["https"] }, null, 2)}\n`);
     }
   }

@@ -5,7 +5,7 @@
     "description": "Live data tools: GitHub issues, NWS weather, USGS earthquakes, grid, renewables, MSRC, CISA KEV, EPSS, NVD.",
     "version": "1.0.0"
   },
-  "host": "ca-testpilot-mcp.ambitiouscliff-75855eaa.eastus.azurecontainerapps.io",
+  "host": "your-mcp-host.example.com",
   "basePath": "/",
   "schemes": [
     "https"

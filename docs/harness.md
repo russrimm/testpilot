@@ -19,10 +19,13 @@ Filesystem read/write and sub-agents are disabled. No connections, MCP servers o
 
 ## Where they are
 
-- Foundry project **`bropilot-harness`** in resource group `rg-bropilot-harness`, subscription `ME-DIAx88967305-rurimmer-1`
-  (tenant `9a35777a-28ce-467a-92be-0cf503f7e030`), region **East US**.
-- Project endpoint: `https://cog-jsiqy33thzkaa.services.ai.azure.com/api/projects/bropilot-harness`
-- Open them at https://ai.azure.com, select the `bropilot-harness` project, then **Agents**. Model deployment:
+The agents deploy to your own Foundry project; nothing here is shared. The examples below use these defaults:
+
+- Foundry project **`bropilot-harness`** in resource group **`rg-bropilot-harness`**, in your own subscription and tenant.
+  Region and names are set when you provision (see the deployment steps below).
+- Project endpoint: `https://<your-account>.services.ai.azure.com/api/projects/<your-project>` (set it as
+  `FOUNDRY_PROJECT_ENDPOINT` in `.env`).
+- Open them at https://ai.azure.com, select your project, then **Agents**. Example model deployment:
   `gpt-5.4-mini` (GlobalStandard, 1,000K tokens per minute).
 
 ## Prompt hierarchy

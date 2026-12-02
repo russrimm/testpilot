@@ -22,8 +22,8 @@ managed sandbox. In the Dataverse model they are `authoringModel: CliCopilot` ag
 
 ## Where to find them
 
-Environment **prod11111** (tenant diax88967305.onmicrosoft.com): https://copilotstudio.microsoft.com, switch to prod11111,
-then **Agents**. Look for the six **Bropilot GH ...** names. They sit next to the six standard-harness agents, which have
+In the Power Platform environment you deployed to (`pac env who` shows it): https://copilotstudio.microsoft.com, switch to
+that environment, then **Agents**. Look for the six **Bropilot GH ...** names. They sit next to the six standard-harness agents, which have
 no "GH" in their names. `pac copilot list` shows all twelve. Each has its own solution (`new_BropilotGH...`) in
 make.powerapps.com. All six are published.
 
