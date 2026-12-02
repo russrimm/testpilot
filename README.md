@@ -386,6 +386,6 @@ The Copilot SDK is in technical preview and package names may change during the 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for local checks, generated files, safe issue reports, and the publication checklist.
 The benchmark and deployment documents describe historical runs, not a service-level or accuracy guarantee.
 
-**License decision pending:** this repository currently has no license file. Do not assume that public visibility grants
-permission to reuse or redistribute its code, screenshots, or media. The maintainer must approve a license and confirm
-asset rights before release. Third-party APIs, products, and dependencies retain their own terms.
+## License
+
+Released under the [MIT License](LICENSE). Third-party APIs, products, and dependencies retain their own terms.

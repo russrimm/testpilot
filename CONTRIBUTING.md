@@ -52,11 +52,10 @@ maintainer before sharing sensitive details. No dedicated security response prog
 
 Public visibility is not the same as an approved open-source release. These decisions remain with the maintainer:
 
-- Approve a license and confirm rights to redistribute source, screenshots, icons, and video. No license is currently
-  selected; this document does not grant one.
-- Approve disclosure or sanitize existing deployment endpoints, tenant/project/agent identifiers, account-specific
-  labels, and historical author attribution. Identifiers are not credentials, but can reveal operational context.
-  Review `docs/harness.md`, `docs/studio-harness.md`, generated agent docs, and exported Studio connector definitions.
+- Confirm rights to redistribute screenshots, icons, and video. The code is released under the [MIT License](LICENSE).
+- Keep deployment endpoints, tenant/subscription/project identifiers, and account-specific labels out of the docs and
+  exported Studio connector definitions; use placeholders. Identifiers are not credentials, but can reveal operational
+  context. Historical author attribution remains in git history.
 - Scan all refs and history for secrets with an approved secret scanner. A bounded local pattern review is not proof
   that every historical object is safe. If a real secret is found, revoke or rotate it first and coordinate any history
   cleanup; do not silently rewrite shared history.

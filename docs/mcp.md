@@ -98,9 +98,10 @@ has MCP tools, and the monitoring counters.
 
 ## Permanent hosting on Azure Container Apps
 
-Current service: **https://ca-testpilot-mcp.ambitiouscliff-75855eaa.eastus.azurecontainerapps.io/mcp**
-in resource group `rg-testpilot-mcp`, East US. All three Studio connectors use
-this address.
+You host your own copy: deploying creates a Container App in resource group `rg-testpilot-mcp` with an address like
+`https://<container-app-host>/mcp`. All the Studio connectors use that address, and clients authenticate with the
+`MCP_API_KEY` you generate (see `.env.example`). The connector definitions under `copilot-studio-harness/` ship with the
+placeholder host `your-mcp-host.example.com`; `npm run studio:mcp:endpoint` replaces it with your address.
 
 The Studio agents share one MCP service; they do not need a separate deployment
 per agent. The SDK and Foundry agents call their data sources directly and do
