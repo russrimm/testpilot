@@ -27,6 +27,7 @@ the account you signed in with. The app adds a guided workflow, input validation
 | 3. Environment | Lists the environments your account can use and selects one | `msagent env list`, `msagent env select <id>` |
 | New agent | Scaffolds a local project from a name, description and instructions. A local `develop` deployment record is created too. **Nothing is uploaded** | `msagent agent create --agent-type MCSAgent --mcs-agent-type CLI\|Classic --agent-name=… --description=… --initial-prompt=… --project <folder>`, `msagent deployment create --deployment-type dev --deployment-name develop` |
 | Instructions | Edits the instruction text in the generated file (local only) | none (see [How instructions are edited](#how-instructions-are-edited)) |
+| Upgrade (Standard agents) | Assesses a Standard agent, then creates an upgraded **copy** on the Copilot harness. **Nothing is uploaded**; the original is not changed (see [Upgrading to the Copilot harness](#upgrading-to-the-copilot-harness)) | `msagent agent create --mcs-agent-type CLI …`, `msagent deployment create …` |
 | Deploy | After a confirmation, uploads the project as a **draft**. It is not available to users | `msagent agent deploy --project … --agent-id … --deployment-id …` |
 | Deploy and publish | After a second, explicit confirmation, uploads and publishes | the same command with `--publish` |
 | Test | Sends one message to the published agent and shows the reply. Conversations continue until you start a new one | `msagent test ask --query=… [--conversation-id=…]` |
@@ -88,6 +89,36 @@ original document; if anything else would differ, or the file has several segmen
 the editor tells you to edit the file directly. Comments and formatting around the value are kept. Copilot Studio limits
 instructions to 8,000 characters and reads `{` and `}` as Power Fx, so the editor rejects both problems before saving.
 
+## Upgrading to the Copilot harness
+
+A Standard harness agent (**Standard Harness Agent**, `Classic`) shows an **Upgrade to the Microsoft Copilot harness** panel. It
+follows Microsoft's guidance, [Migrate an agent to the Microsoft Copilot harness](https://learn.microsoft.com/microsoft-copilot-studio/guidance/migrate-harness)
+and [Upgrade agents to the Microsoft Copilot harness (preview)](https://learn.microsoft.com/microsoft-copilot-studio/upgrade-to-microsoft-copilot-from-standard-harness):
+migrate capabilities, not components, and only when there is a clear benefit.
+
+1. **Assess upgrade** reads the project's local definition files (no sign-in, no network) and inventories the agent by purpose:
+   instructions, description, suggested prompts, model, custom and system topics, tools, knowledge sources, child agents,
+   Power Fx, Adaptive Cards, message interception, a grounded-answers-only setting and authentication. It lists the guidance's
+   checklist and the cases where you should not migrate.
+2. **Create upgraded copy** (needs sign-in and an environment, like any new agent) creates a new local Copilot harness project
+   named `<name> (Upgraded)`. The name, description and instructions are editable first, with the same limits as a new agent.
+   The original is never changed, so both can run side by side and you can roll back by keeping the original.
+
+| Area | Result |
+|---|---|
+| Instructions, name, description | **Carried over** (editable before the copy is created) |
+| Custom topics | **Needs attention**: rebuild as a skill, tool or workflow. The report suggests a target by what each topic does (flow call → workflow, connector or HTTP call → tool, otherwise skill) |
+| Tools and actions | **Needs attention**: they use the Standard agent's connection references, so add them again to the copy |
+| Suggested prompts, model, variables, authentication | **Needs attention**: listed in the report. This app cannot write suggested prompts or a model choice into the new project |
+| Knowledge sources, Power Fx, child agents, system topics | **Not migrated** (the same limits Microsoft documents for its own upgrade) |
+| Adaptive Cards | **Blocker**: the Copilot harness cannot show cards or collect input with them yet. The copy is refused until you tick that you understand |
+| Message and response interception, grounded-answers-only | **Needs attention**: no replacement, or not offered by design |
+
+The report is saved with the new project (`data/builder/.state/<name>.json`) and shown in an **Upgrade report** panel. The topic
+classification is a heuristic over the files (the default conversation-frame topics are treated as system topics), and a Standard
+agent that was edited in Copilot Studio should be pulled first (`msagent agent pull`) so the files are current. Copilot harness
+agents use usage-based billing (Copilot Credits) for building, testing, evaluating and running.
+
 ## Configuration
 
 Both settings are optional; see `.env.example`.
@@ -110,6 +141,8 @@ Used by the Build tab; JSON unless noted. All routes are under `/api/builder` an
 | `GET /projects`, `POST /projects` | List projects; create one (`name`, `description`, `instructions`, `flavor`, `template?`) |
 | `GET /projects/:id`, `GET /projects/:id/file?path=` | Project detail with files and instructions; read one definition file |
 | `PUT /projects/:id/instructions` | Save instructions (local file only) |
+| `GET /projects/:id/migration` | Upgrade assessment of a Standard agent: carried-over fields, inventory, blockers, report items, checklist (local files only; 409 for a Copilot harness agent) |
+| `POST /projects/:id/migrate` `{name?, description?, instructions?, acceptBlockers?}` | Create the upgraded Copilot harness copy (201, with its `migration` report). Refused with 409 when the agent has blockers and `acceptBlockers` is not `true` |
 | `POST /projects/:id/deploy` `{publish?, confirmPublish?, deployment?}` | Upload a draft or publish. Streams progress as server-sent events (`log`, then `done` or `error`). Closing the page does not cancel it |
 | `POST /projects/:id/test` `{query, conversationId?}` | Send one message to the published agent |
 | `POST /projects/:id/delete` `{confirmName, cloud?, files?}` | Remove the cloud agent, the local files, or both |
@@ -125,7 +158,9 @@ not sent as JSON.
   to a tenant or change a real environment. Expect to adjust if a newer CLI changes its output.
 - One deployment per agent in the tab (`develop`, a `dev` deployment in the home environment). Promoting to test or production
   environments, connections and connector tools, knowledge sources, evaluations, `pull`, cloning and sharing are not in the tab;
-  use the CLI or the [coding-assistant plugin](../README.md#coding-assistant-plugin-and-in-app-chat) for those.
+  use the CLI or the [coding-assistant plugin](../README.md#coding-assistant-plugin-and-in-app-chat) for those. The upgrade
+  does not replace Copilot Studio's own upgrade (ask it to "upgrade my agent" on the Copilot Studio home page), which works on a
+  deployed agent in the cloud; this tab upgrades the local project files.
 - Test requests have a two and a half minute limit. Files, Adaptive Cards and images are not rendered or attached.
 
 ## Troubleshooting

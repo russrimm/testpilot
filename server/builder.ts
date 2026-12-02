@@ -7,6 +7,7 @@ import { specialists } from "./agents.js";
 import { type AgentFileInfo, type AgentFlavor, readAgentFile, writeInstructions } from "./agentYaml.js";
 import { DESCRIPTION_LIMIT, INSTRUCTION_LIMIT, NAME_LIMIT, QUERY_LIMIT, descriptionProblem, hasControl, instructionProblem, nameProblem, queryProblem } from "./builderRules.js";
 import { studioGhInstructionsFor } from "./harness.js";
+import { type MigrationAssessment, type MigrationRecord, assessStandardAgent } from "./migration.js";
 import { ApiError, MsagentNotFoundError, failureFrom, findMsagent, lowerFirst, parseJson, redact, runJson, runMsagent, type Launcher, type Runner } from "./msagent.js";
 import { studioInstructionsFor } from "./prompts.js";
 
@@ -73,6 +74,8 @@ export interface ProjectSummary {
   environmentId?: string;
   deployments: DeploymentInfo[];
   lastDeploy?: DeployRecord;
+  /** Set on an agent created by upgrading a Standard harness agent. */
+  migratedFrom?: { id: string; name: string; at: string };
   /** Why the CLI could not read this project, when it could not. */
   error?: string;
   /** True when the folder is a valid project whose agent records were removed (for example after the agent was deleted). */
@@ -90,6 +93,20 @@ export interface ProjectDetail extends ProjectSummary {
   instructions?: AgentFileInfo & { file: string };
   model?: string;
   warnings?: string[];
+  /** The report of the upgrade that created this agent. */
+  migration?: MigrationRecord;
+}
+
+export interface MigrationResult extends ProjectDetail {
+  migration: MigrationRecord;
+}
+
+export interface MigrateInput {
+  name?: string;
+  description?: string;
+  instructions?: string;
+  /** Required when the agent uses a feature the Copilot harness cannot replace. */
+  acceptBlockers?: boolean;
 }
 
 export interface EnvironmentInfo {
@@ -161,6 +178,7 @@ interface Sidecar {
   template?: string;
   createdAt?: string;
   lastDeploy?: DeployRecord;
+  migration?: MigrationRecord;
 }
 
 const bad = (message: string, status = 400) => new ApiError(message, status);
@@ -493,6 +511,7 @@ export class BuilderService {
         environmentId: s(agent.environmentId),
         deployments,
         lastDeploy: sidecar.lastDeploy,
+        migratedFrom: sidecar.migration && { id: sidecar.migration.sourceId, name: sidecar.migration.sourceName, at: sidecar.migration.at },
       };
       this.summaries.set(id, { stamp, value });
       return value;
@@ -540,7 +559,7 @@ export class BuilderService {
     const dir = this.dirOf(id);
     const files = await this.walk(dir);
     const instructions = await this.findInstructions(dir, files);
-    return { ...summary, flavor: summary.flavor ?? instructions?.flavor, dir, files, instructions, model: instructions?.model };
+    return { ...summary, flavor: summary.flavor ?? instructions?.flavor, dir, files, instructions, model: instructions?.model, migration: (await this.readSidecar(id)).migration };
   }
 
   private async exclusive<T>(id: string, label: string, fn: () => Promise<T>): Promise<T> {
@@ -562,6 +581,10 @@ export class BuilderService {
   }
 
   async create(input: CreateInput): Promise<ProjectDetail> {
+    return this.createProject(input, {});
+  }
+
+  private async createProject(input: CreateInput, extra: Partial<Sidecar>): Promise<ProjectDetail> {
     const name = validateName(input.name);
     const description = validateDescription(input.description);
     const instructions = validateInstructions(input.instructions);
@@ -589,7 +612,7 @@ export class BuilderService {
         await rm(dir, { recursive: true, force: true });
         throw e;
       }
-      await this.writeSidecar(id, { flavor: input.flavor, template: input.template, createdAt: new Date().toISOString() });
+      await this.writeSidecar(id, { flavor: input.flavor, template: input.template, createdAt: new Date().toISOString(), ...extra });
       const warnings = arr(created.warnings).filter((w): w is string => typeof w === "string").map(redact);
       const agentId = s(created.agentId);
       if (agentId) {
@@ -648,6 +671,59 @@ export class BuilderService {
       await rename(temp, file);
       this.summaries.delete(id);
       return this.detail(id);
+    });
+  }
+
+  private async sourceFiles(dir: string): Promise<{ path: string; text: string }[]> {
+    const files = (await this.walk(dir)).filter((f) => /\.mcs\.ya?ml$/i.test(f.path) && f.size <= 512_000);
+    return Promise.all(files.map(async (f) => ({ path: f.path, text: await readFile(join(dir, ...f.path.split("/")), "utf8") })));
+  }
+
+  private async standardSource(id: string): Promise<{ detail: ProjectDetail; assessment: MigrationAssessment }> {
+    const detail = await this.detail(id);
+    if (detail.error || !detail.name) throw bad(detail.error ?? "This project has no registered agent to upgrade.", 409);
+    if (detail.flavor !== "classic") throw bad("Only Standard harness agents can be upgraded to the Microsoft Copilot harness.", 409);
+    const assessment = assessStandardAgent({ name: detail.name, description: detail.description, files: await this.sourceFiles(detail.dir) });
+    return { detail, assessment };
+  }
+
+  /** What an upgrade to the Microsoft Copilot harness would carry over, and what needs rebuilding. Reads local files only. */
+  async assessMigration(id: string): Promise<MigrationAssessment> {
+    return (await this.standardSource(id)).assessment;
+  }
+
+  /**
+   * Creates an upgraded COPY of a Standard harness agent as a new local Copilot harness project. The source is never changed.
+   * Instructions and the description carry over; everything else is reported (and saved with the new project) for the maker to
+   * rebuild. Like any new project it is local only until it is deployed.
+   */
+  async migrate(id: string, input: MigrateInput): Promise<MigrationResult> {
+    return this.exclusive(id, "upgrading", async () => {
+      const { detail, assessment } = await this.standardSource(id);
+      if (assessment.blockers.length && input.acceptBlockers !== true) {
+        throw bad(`This agent uses features the Copilot harness cannot replace yet. Review them and confirm to upgrade anyway. ${assessment.blockers.join(" ")}`, 409);
+      }
+      const instructions = input.instructions ?? assessment.instructions;
+      const edited = instructions !== assessment.instructions;
+      const record: MigrationRecord = {
+        sourceId: id,
+        sourceName: detail.name!,
+        at: new Date().toISOString(),
+        blockersAccepted: assessment.blockers.length > 0,
+        blockers: assessment.blockers,
+        starterPrompts: assessment.starterPrompts,
+        items: assessment.items.map((i) => (i.area === "Instructions" && edited ? { ...i, status: "migrated", detail: "Carried over with your edits." } : i)),
+      };
+      const created = await this.createProject(
+        {
+          name: input.name ?? assessment.suggestedName,
+          description: input.description ?? (assessment.description || `Upgraded from the Standard agent ${detail.name}.`),
+          instructions,
+          flavor: "cli",
+        },
+        { migration: record },
+      );
+      return { ...created, migration: record };
     });
   }
 
@@ -849,6 +925,11 @@ export async function registerBuilderRoutes(app: FastifyInstance, service: Build
         return reply.code(201).send(await service.create({ name: text(b, "name"), description: text(b, "description"), instructions: text(b, "instructions"), flavor, template: optionalText(b, "template") }));
       }));
       scope.get("/projects/:id", handle(async (req) => service.detail((req.params as { id: string }).id)));
+      scope.get("/projects/:id/migration", handle(async (req) => service.assessMigration((req.params as { id: string }).id)));
+      scope.post("/projects/:id/migrate", handle(async (req, reply) => {
+        const b = body(req);
+        return reply.code(201).send(await service.migrate((req.params as { id: string }).id, { name: optionalText(b, "name"), description: optionalText(b, "description"), instructions: optionalText(b, "instructions"), acceptBlockers: b.acceptBlockers === true }));
+      }));
       scope.get("/projects/:id/file", handle(async (req) => service.readFileIn((req.params as { id: string }).id, String((req.query as { path?: string }).path ?? ""))));
       scope.put("/projects/:id/instructions", handle(async (req) => service.saveInstructions((req.params as { id: string }).id, text(body(req), "instructions"))));
       scope.post("/projects/:id/test", handle(async (req) => service.test((req.params as { id: string }).id, { query: text(body(req), "query"), conversationId: optionalText(body(req), "conversationId"), deployment: optionalText(body(req), "deployment") })));

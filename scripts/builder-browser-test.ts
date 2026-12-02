@@ -239,8 +239,34 @@ try {
   await button("Remove").click();
   await see("No agents yet.");
 
+  // 13. Upgrade a Standard agent to the Copilot harness: assess, then create a copy. The original stays.
+  await page.getByRole("radio", { name: /Standard Harness Agent/ }).check();
+  await page.locator("#b-name").fill("Standard Source");
+  await page.locator("#b-description").fill("Standard source agent.");
+  await page.locator("#b-instructions").fill("Answer order questions.");
+  await button("Create local agent project").click();
+  await page.locator(".b-summary h2", { hasText: "Standard Source" }).waitFor();
+  assert.equal(await page.getByRole("heading", { name: "Upgrade to the Microsoft Copilot harness" }).count(), 1);
+  assert.equal(await button("Create upgraded copy").count(), 0, "nothing is offered until the upgrade is assessed");
+  await button("Assess upgrade").click();
+  await see("What carries over");
+  assert.equal(await page.locator("#b-mig-name").inputValue(), "Standard Source (Upgraded)");
+  assert.equal(await page.locator("#b-mig-instructions").inputValue(), "Answer order questions.");
+  await page.locator("#b-mig-instructions").fill("Bad {braces}");
+  assert.equal(await button("Create upgraded copy").isDisabled(), true);
+  await page.locator("#b-mig-instructions").fill("Answer order questions briefly.");
+  const creates = fake.callsTo("agent", "create").length;
+  await button("Create upgraded copy").click();
+  await page.locator(".b-summary h2", { hasText: "Standard Source (Upgraded)" }).waitFor();
+  await see("Upgraded from");
+  await see("Upgrade report");
+  assert.equal(fake.callsTo("agent", "create").length, creates + 1);
+  assert.equal(await page.getByRole("heading", { name: "Upgrade to the Microsoft Copilot harness" }).count(), 0, "the copy is already on the Copilot harness");
+  assert.equal(await page.getByLabel("Agent instructions").inputValue(), "Answer order questions briefly.");
+  await page.locator(".b-items .b-item", { hasText: "Standard Source" }).first().waitFor();
+
   assert.deepEqual(problems, []);
-  console.log("PASS Build browser: lazy start; setup steps; sign-in and cancel; environment; template-driven form; instruction edit and validation; confirmed draft deploy; confirmed publish; chat test; files; deployment picker; typed-name removal; orphaned folder after a cloud-only delete.");
+  console.log("PASS Build browser: lazy start; setup steps; sign-in and cancel; environment; template-driven form; instruction edit and validation; confirmed draft deploy; confirmed publish; chat test; files; deployment picker; typed-name removal; orphaned folder after a cloud-only delete; Standard to Copilot harness upgrade.");
 } finally {
   await browser?.close();
   await vite.close();
