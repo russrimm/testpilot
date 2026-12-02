@@ -3,7 +3,8 @@ import { RUNTIME_LABEL } from "./api";
 import { Markdown } from "./Markdown";
 import { DESCRIPTION_LIMIT, INSTRUCTION_LIMIT, NAME_LIMIT, QUERY_LIMIT, descriptionProblem, instructionProblem, nameProblem, queryProblem } from "../../server/builderRules";
 import type { AgentFlavor } from "../../server/agentYaml";
-import type { BuilderStatus, DeploymentInfo, DeployResult, EnvironmentInfo, ProjectDetail, ProjectSummary, RemoveResult, Template, TestResult } from "../../server/builder";
+import type { BuilderStatus, DeploymentInfo, DeployResult, EnvironmentInfo, MigrationResult, ProjectDetail, ProjectSummary, RemoveResult, Template, TestResult } from "../../server/builder";
+import type { MigrationAssessment, MigrationItem, MigrationRecord } from "../../server/migration";
 
 const CLI_REPO = "https://github.com/microsoft/AgentHosting.Cli";
 const CLI_DOCS = "https://learn.microsoft.com/microsoft-365/copilot-managed-runtime/developer/agents/cli/?view=o365-worldwide";
@@ -265,8 +266,13 @@ export function Builder({ hidden }: { hidden: boolean }) {
                 key={selected}
                 id={selected}
                 signedIn={signedIn}
+                ready={ready}
                 envName={envName}
                 onChanged={() => void refreshProjects()}
+                onMigrated={async (id) => {
+                  await refreshProjects();
+                  setSelected(id);
+                }}
                 onRemoved={async () => {
                   setSelected("new");
                   await refreshProjects();
@@ -475,11 +481,13 @@ function NewAgent({ templates, ready, needs, onCreated }: { templates: Template[
 
 // ----------------------------------------------------------------------------------------------------- project view
 
-function ProjectView({ id, signedIn, envName, onChanged, onRemoved }: {
+function ProjectView({ id, signedIn, ready, envName, onChanged, onMigrated, onRemoved }: {
   id: string;
   signedIn: boolean;
+  ready: boolean;
   envName: (id?: string) => string;
   onChanged: () => void;
+  onMigrated: (id: string) => Promise<void>;
   onRemoved: () => Promise<void>;
 }) {
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
@@ -522,6 +530,7 @@ function ProjectView({ id, signedIn, envName, onChanged, onRemoved }: {
           <span className={`b-state ${state}`}>{STATE_LABEL[state]}</span>
         </div>
         {detail.description && <p className="muted">{detail.description}</p>}
+        {detail.migratedFrom && <p className="small muted">Upgraded from <strong>{detail.migratedFrom.name}</strong> on {when(detail.migratedFrom.at)}. The original was not changed.</p>}
         {detail.error && <ErrorNote failure={{ message: detail.error, remediation: detail.orphaned ? "Remove the folder below, or register the files again with `msagent agent init`." : "The CLI could not read this project's records. Check the folder, or remove it below." }} />}
         <dl className="b-facts">
           <dt>Folder</dt><dd><code>{detail.dir}</code> <CopyButton text={detail.dir} /></dd>
@@ -540,6 +549,8 @@ function ProjectView({ id, signedIn, envName, onChanged, onRemoved }: {
 
       <DeployPanel detail={detail} target={target} signedIn={signedIn} envName={envName} busy={busy} setBusy={setBusy} onChanged={changed} />
       <InstructionsEditor detail={detail} busy={busy} setBusy={setBusy} onSaved={(d) => { setDetail(d); onChanged(); }} />
+      {detail.flavor === "classic" && !detail.error && <MigratePanel detail={detail} ready={ready} busy={busy} setBusy={setBusy} onMigrated={onMigrated} />}
+      {detail.migration && <MigrationReport migration={detail.migration} />}
       <TestPanel detail={detail} target={target} deployed={deployed} signedIn={signedIn} envName={envName} busy={busy} setBusy={setBusy} />
       <FilesPanel detail={detail} />
       <RemovePanel detail={detail} target={target} deployed={deployed} signedIn={signedIn} envName={envName} busy={busy} setBusy={setBusy} onChanged={changed} onRemoved={onRemoved} />
@@ -688,6 +699,142 @@ function InstructionsEditor({ detail, busy, setBusy, onSaved }: Busy & { detail:
       <p className="muted small">Saving changes the local file only. Deploy to upload it.</p>
       <ErrorNote failure={error} />
     </div>
+  );
+}
+
+const MIGRATION_ICON: Record<MigrationItem["status"], string> = { migrated: "✓", attention: "⚠", skipped: "—" };
+const MIGRATION_LABEL: Record<MigrationItem["status"], string> = { migrated: "Carried over", attention: "Needs attention", skipped: "Not migrated" };
+
+function MigrationItems({ items }: { items: MigrationItem[] }) {
+  return (
+    <ul className="b-mig-items">
+      {items.map((i) => (
+        <li key={i.area} className={`b-mig ${i.status}`}>
+          <strong><span aria-hidden="true">{MIGRATION_ICON[i.status]}</span> {i.area}</strong> <span className="b-mig-tag">{MIGRATION_LABEL[i.status]}</span>
+          <p className="small">{i.detail}</p>
+          {i.entries && <ul className="small b-mig-entries">{i.entries.map((e) => <li key={e}>{e}</li>)}</ul>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function MigratePanel({ detail, ready, busy, setBusy, onMigrated }: Busy & { detail: ProjectDetail; ready: boolean; onMigrated: (id: string) => Promise<void> }) {
+  const [plan, setPlan] = useState<MigrationAssessment | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [accept, setAccept] = useState(false);
+  const [error, setError] = useState<Failure | null>(null);
+
+  const assess = async () => {
+    setBusy("Reading the project files…");
+    setError(null);
+    try {
+      const p = await api<MigrationAssessment>("GET", `/projects/${encodeURIComponent(detail.id)}/migration`);
+      setPlan(p);
+      setName(p.suggestedName);
+      setDescription(p.description || `Upgraded from the Standard agent ${p.sourceName}.`);
+      setInstructions(p.instructions);
+      setAccept(false);
+    } catch (e) {
+      setError(failure(e));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const problems = { name: nameProblem(name), description: descriptionProblem(description), instructions: instructionProblem(instructions) };
+  const invalid = Object.values(problems).some(Boolean);
+  const blocked = !!plan?.blockers.length && !accept;
+
+  const migrate = async () => {
+    setBusy("Creating the upgraded copy…");
+    setError(null);
+    try {
+      const created = await api<MigrationResult>("POST", `/projects/${encodeURIComponent(detail.id)}/migrate`, { name: name.trim(), description: description.trim(), instructions, acceptBlockers: accept });
+      await onMigrated(created.id);
+    } catch (e) {
+      setError(failure(e));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  return (
+    <div className="panel">
+      <h3>Upgrade to the Microsoft Copilot harness</h3>
+      <p className="muted small">
+        Creates a <strong>copy</strong> of this Standard agent on the Copilot harness, where you define the outcome and the agent decides how to reach it. The original is not changed.
+        Migrate only when it brings a clear benefit, such as better task quality, long-running tasks or a specific model.{" "}
+        <a href="https://learn.microsoft.com/microsoft-copilot-studio/guidance/migrate-harness" target="_blank" rel="noopener noreferrer">Migration guidance ↗</a>
+      </p>
+      {!plan ? (
+        <div className="b-actions">
+          <button type="button" className="new-chat" disabled={!!busy} onClick={() => void assess()}>Assess upgrade</button>
+        </div>
+      ) : (
+        <>
+          {plan.blockers.map((b) => <p key={b} className="model-note bad" role="alert">⚠ {b}</p>)}
+          <details open>
+            <summary>What carries over ({plan.items.length})</summary>
+            <MigrationItems items={plan.items} />
+          </details>
+          <details>
+            <summary>Checklist before you migrate</summary>
+            <ul className="small b-mig-entries">{plan.checklist.map((c) => <li key={c}>{c}</li>)}</ul>
+          </details>
+          <details>
+            <summary>When not to migrate</summary>
+            <ul className="small b-mig-entries">{plan.whenNotToMigrate.map((c) => <li key={c}>{c}</li>)}</ul>
+          </details>
+
+          <h4>New agent</h4>
+          <div className="b-field">
+            <label htmlFor="b-mig-name">Name <span className="muted small">{name.trim().length}/{NAME_LIMIT}</span></label>
+            <input id="b-mig-name" type="text" value={name} maxLength={NAME_LIMIT + 20} onChange={(e) => setName(e.target.value)} disabled={!!busy} aria-invalid={!!problems.name} />
+            {problems.name && <p className="model-note bad">{problems.name}</p>}
+          </div>
+          <div className="b-field">
+            <label htmlFor="b-mig-description">Description <span className="muted small">{num(description.trim().length)}/{num(DESCRIPTION_LIMIT)}</span></label>
+            <textarea id="b-mig-description" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} disabled={!!busy} aria-invalid={!!problems.description} />
+            {problems.description && <p className="model-note bad">{problems.description}</p>}
+          </div>
+          <div className="b-field">
+            <label htmlFor="b-mig-instructions">Instructions <span className="muted small">{num(instructions.length)}/{num(INSTRUCTION_LIMIT)}</span></label>
+            <textarea id="b-mig-instructions" className="b-instr" rows={8} value={instructions} onChange={(e) => setInstructions(e.target.value)} disabled={!!busy} aria-invalid={!!problems.instructions} />
+            {problems.instructions && <p className="model-note bad">{problems.instructions}</p>}
+          </div>
+          {plan.blockers.length > 0 && (
+            <label className="b-check"><input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} /> I understand the features above have no Copilot harness replacement, and I still want the copy.</label>
+          )}
+          <div className="b-actions">
+            <button type="button" className="apply" disabled={!!busy || !ready || invalid || blocked} onClick={() => void migrate()}>Create upgraded copy</button>
+            <button type="button" className="new-chat" disabled={!!busy} onClick={() => setPlan(null)}>Cancel</button>
+            <span className="muted small">{ready ? "Creates files on this computer only. Nothing is uploaded until you deploy. Copilot harness agents use Copilot Credits." : "Sign in and select an environment first."}</span>
+          </div>
+        </>
+      )}
+      <ErrorNote failure={error} />
+    </div>
+  );
+}
+
+function MigrationReport({ migration }: { migration: MigrationRecord }) {
+  const open = migration.items.filter((i) => i.status !== "migrated").length;
+  return (
+    <details className="panel" open>
+      <summary><h3>Upgrade report <span className="muted small">from {migration.sourceName}, {when(migration.at)}</span></h3></summary>
+      <p className="muted small">{open > 0 ? `${open} area${open === 1 ? "" : "s"} still need${open === 1 ? "s" : ""} your attention before this agent matches the original.` : "Everything this app could carry over was carried over."} The original agent was not changed, so it can keep running while you evaluate the copy.</p>
+      {migration.blockersAccepted && migration.blockers.map((b) => <p key={b} className="model-note warn">⚠ {b}</p>)}
+      <MigrationItems items={migration.items} />
+      {migration.starterPrompts.length > 0 && (
+        <details>
+          <summary>Suggested prompts to add in Copilot Studio ({migration.starterPrompts.length})</summary>
+          <ul className="small b-mig-entries">{migration.starterPrompts.map((p) => <li key={p.text}>{p.title ? <strong>{p.title}: </strong> : null}{p.text}</li>)}</ul>
+        </details>
+      )}
+    </details>
   );
 }
 

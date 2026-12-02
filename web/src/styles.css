@@ -394,6 +394,14 @@ form button:disabled { opacity: 0.5; cursor: default; }
 .b-file-list { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.84rem; }
 .b-link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font: inherit; text-align: left; }
 .b-danger { border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
+.b-mig-items { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.b-mig { padding: 2px 0; }
+.b-mig.migrated strong { color: var(--ok); }
+.b-mig.attention strong { color: var(--warn); }
+.b-mig p { margin: 2px 0 0; color: var(--muted); }
+.b-mig-tag { font-size: 0.72rem; color: var(--muted); margin-left: 6px; }
+.b-mig-entries { margin: 4px 0 0; padding-left: 20px; line-height: 1.5; overflow-wrap: anywhere; }
+.b-project .panel > h4 { margin: 14px 0 8px; font-size: 0.9rem; }
 .b-danger > :not(summary) { margin-top: 10px; }
 .apply.danger { background: var(--bad); color: #1b0606; }
 @media (max-width: 900px) { .b-grid { grid-template-columns: 1fr; } }

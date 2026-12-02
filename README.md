@@ -106,7 +106,8 @@ keep their model. Studio uses environment catalogs, and Foundry discovers eligib
 a fixed list. See [docs/models.md](docs/models.md).
 
 **Build agents:** the **Build** tab creates, edits, deploys, publishes and tests Copilot Studio agents with Microsoft's
-`msagent` CLI (preview), starting from a blank agent or one of the specialists' instructions. It runs the CLI on your
+`msagent` CLI (preview), starting from a blank agent or one of the specialists' instructions, and can create an upgraded
+copy of a Standard harness agent on the Microsoft Copilot harness with a report of what to rebuild. It runs the CLI on your
 computer as your signed-in account, and uploading, publishing and deleting each ask first. Built agents are not added to
 the gallery. See [docs/builder.md](docs/builder.md).
 

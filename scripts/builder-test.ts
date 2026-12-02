@@ -9,6 +9,7 @@ import Fastify from "fastify";
 import { readAgentFile, writeInstructions } from "../server/agentYaml.js";
 import { INSTRUCTION_LIMIT, QUERY_LIMIT } from "../server/builderRules.js";
 import { BuilderService, builderTemplates, contentTypeProblem, registerBuilderRoutes, requestProblem, slugFor } from "../server/builder.js";
+import { assessStandardAgent } from "../server/migration.js";
 import { MsagentNotFoundError, findMsagent, parseJson, redact, resolveShim, runMsagent } from "../server/msagent.js";
 import { specialists } from "../server/agents.js";
 import { FakeCli, fail, run, sleep } from "./builder-fake.js";
@@ -640,6 +641,120 @@ const tests: [string, () => void | Promise<void>][] = [
     const removed = await call("POST", `/projects/${id}/delete`, { confirmName: "HTTP Agent", files: true });
     assert.equal(removed.statusCode, 200);
     assert.equal((await call("GET", "/projects")).json().projects.length, 0);
+    await server.close();
+  }],
+  ["upgrading to the Copilot harness: the assessment inventories components by purpose and flags blockers", () => {
+    const topic = (trigger: string, body = "  actions: []") => `kind: AdaptiveDialog\nbeginDialog:\n  kind: ${trigger}\n  id: main\n${body}\n`;
+    const a = assessStandardAgent({
+      name: "A".repeat(40),
+      description: "Does things.",
+      files: [
+        { path: "x/agent.mcs.yml", text: 'kind: GptComponentMetadata\ninstructions: "Be helpful."\nconversationStarters:\n  - title: Hi\n    text: Say hi\naISettings:\n  useModelKnowledge: false\n  model:\n    modelNameHint: GPT5Chat\n' },
+        { path: "x/settings.mcs.yml", text: "authenticationMode: Custom\n" },
+        { path: "x/topics/Greeting.mcs.yml", text: topic("OnRecognizedIntent") },
+        { path: "x/topics/OrderStatus.mcs.yml", text: `${topic("OnRecognizedIntent", "  actions:\n    - kind: SetVariable\n      value: =Now()\n    - kind: InvokeFlowAction")}` },
+        { path: "x/topics/Approval.mcs.yml", text: topic("OnRecognizedIntent", "  actions:\n    - kind: AdaptiveCardPrompt") },
+        { path: "x/topics/Log.mcs.yml", text: topic("OnActivity") },
+        { path: "x/actions/Lookup.mcs.yml", text: "mcs.metadata:\n  componentName: Lookup\nkind: TaskDialog\naction:\n  kind: InvokeConnectorTaskAction\n" },
+        { path: "x/knowledge/Search.mcs.yml", text: "kind: KnowledgeSourceConfiguration\nsource:\n  kind: AzureAISearchSource\n" },
+        { path: "x/agents/Helper.mcs.yml", text: "kind: AgentDialog\n" },
+        { path: "x/broken.mcs.yml", text: "kind: [unclosed" },
+      ],
+    });
+    assert.equal(a.instructions, "Be helpful.");
+    assert.equal(a.instructionProblem, undefined);
+    assert.equal(a.suggestedName, `${"A".repeat(31)} (Upgraded)`);
+    assert.equal(a.suggestedName.length, 42);
+    assert.deepEqual(a.starterPrompts, [{ title: "Hi", text: "Say hi" }]);
+    assert.deepEqual(a.inventory, { customTopics: 2, systemTopics: 2, tools: 1, knowledgeSources: 1, childAgents: 1, adaptiveCardTopics: 1, powerFxExpressions: 1, interceptors: 1, starterPrompts: 1, groundedOnly: true });
+    assert.equal(a.blockers.length, 1);
+    assert.match(a.blockers[0], /Approval/);
+    const byArea = Object.fromEntries(a.items.map((i) => [i.area, i]));
+    assert.equal(byArea["Instructions"].status, "migrated");
+    assert.deepEqual(byArea["Custom topics"].entries, ["OrderStatus → workflow", "Approval → skill"]);
+    assert.equal(byArea["Knowledge sources"].status, "skipped");
+    assert.match(byArea["Knowledge sources"].detail, /Foundry IQ/);
+    assert.equal(byArea["Child agents"].status, "skipped");
+    assert.equal(byArea["Power Fx"].status, "skipped");
+    assert.equal(byArea["Authentication"].status, "attention");
+    assert.ok(byArea["Grounded answers only"] && byArea["Message and response interception"] && byArea["Suggested prompts"] && byArea["Model"]);
+
+    const plain = assessStandardAgent({ name: "Plain", files: [{ path: "agent.mcs.yml", text: "kind: GptComponentMetadata\ninstructions: Use {Topic.x} here.\n" }] });
+    assert.deepEqual(plain.blockers, []);
+    assert.match(plain.instructionProblem ?? "", /braces/);
+    assert.equal(plain.items[0].status, "attention");
+    assert.match(assessStandardAgent({ name: "Empty", files: [] }).instructionProblem ?? "", /no instructions/);
+  }],
+  ["upgrading creates a Copilot harness copy, leaves the original alone and keeps the report", async () => {
+    const { fake, service } = setup();
+    const source = await service.create(newInput({ name: "Order Bot", flavor: "classic", instructions: "Answer order questions." }));
+    const folder = join(source.dir, source.schemaName!);
+    mkdirSync(join(folder, "topics"), { recursive: true });
+    writeFileSync(join(folder, "topics", "Track.mcs.yml"), "kind: AdaptiveDialog\nbeginDialog:\n  kind: OnRecognizedIntent\n  id: main\n");
+    const before = readFileSync(join(folder, "agent.mcs.yml"), "utf8");
+
+    const plan = await service.assessMigration(source.id);
+    assert.equal(plan.suggestedName, "Order Bot (Upgraded)");
+    assert.equal(plan.inventory.customTopics, 1);
+
+    const created = await service.migrate(source.id, {});
+    assert.equal(created.name, "Order Bot (Upgraded)");
+    assert.equal(created.flavor, "cli");
+    assert.equal(created.instructions!.text, "Answer order questions.");
+    assert.equal(created.description, "Helps with support questions.");
+    assert.equal(created.migration.sourceId, source.id);
+    assert.equal(created.migratedFrom?.name, "Order Bot");
+    assert.notEqual(created.id, source.id);
+    const createArgs = fake.callsTo("agent", "create").at(-1)!;
+    assert.equal(createArgs[createArgs.indexOf("--mcs-agent-type") + 1], "CLI");
+    assert.equal(readFileSync(join(folder, "agent.mcs.yml"), "utf8"), before);
+    assert.equal(fake.callsTo("agent", "deploy").length, 0);
+
+    const reread = await service.detail(created.id);
+    assert.equal(reread.migration?.items.find((i) => i.area === "Custom topics")?.status, "attention");
+    const list = await service.list();
+    assert.deepEqual(list.map((p) => p.migratedFrom?.name), [undefined, "Order Bot"]);
+
+    await rejects(service.migrate(created.id, {}), 409, /Only Standard harness agents/);
+    await rejects(service.migrate(source.id, { name: "" }), 400);
+    await rejects(service.migrate(source.id, { instructions: "Use {x}" }), 400, /braces/);
+    assert.equal((await service.list()).length, 2);
+
+    const edited = await service.migrate(source.id, { name: "Order Bot v2", instructions: "Shorter instructions." });
+    assert.equal(edited.instructions!.text, "Shorter instructions.");
+    assert.equal(edited.migration.items.find((i) => i.area === "Instructions")?.detail, "Carried over with your edits.");
+  }],
+  ["upgrading refuses an agent that uses Adaptive Cards until the maker accepts the gap", async () => {
+    const { fake, service } = setup();
+    const source = await service.create(newInput({ name: "Card Bot", flavor: "classic" }));
+    const folder = join(source.dir, source.schemaName!);
+    mkdirSync(join(folder, "topics"), { recursive: true });
+    writeFileSync(join(folder, "topics", "Form.mcs.yml"), "kind: AdaptiveDialog\nbeginDialog:\n  kind: OnRecognizedIntent\n  id: main\n  actions:\n    - kind: AdaptiveCardPrompt\n");
+    const creates = fake.callsTo("agent", "create").length;
+    await rejects(service.migrate(source.id, {}), 409, /Adaptive Cards/);
+    assert.equal(fake.callsTo("agent", "create").length, creates);
+    const created = await service.migrate(source.id, { acceptBlockers: true });
+    assert.equal(created.migration.blockersAccepted, true);
+    assert.equal(created.flavor, "cli");
+  }],
+  ["upgrading is available over HTTP and needs a Standard agent that has a name", async () => {
+    const { service } = setup();
+    const server = await app(service);
+    const call = (method: "GET" | "POST", url: string, payload?: object) => server.inject({ method, url: `/api/builder${url}`, headers: { ...LOCAL, ...(payload && { "content-type": "application/json" }) }, payload: payload && JSON.stringify(payload) });
+    const classic = (await call("POST", "/projects", { name: "Http Classic", description: "d", instructions: "Do it.", flavor: "classic" })).json();
+    const modern = (await call("POST", "/projects", { name: "Http Modern", description: "d", instructions: "Do it.", flavor: "cli" })).json();
+
+    const plan = await call("GET", `/projects/${classic.id}/migration`);
+    assert.equal(plan.statusCode, 200);
+    assert.equal(plan.json().suggestedName, "Http Classic (Upgraded)");
+    assert.equal((await call("GET", `/projects/${modern.id}/migration`)).statusCode, 409);
+    assert.equal((await call("POST", `/projects/${modern.id}/migrate`, {})).statusCode, 409);
+    assert.equal((await call("GET", "/projects/nope/migration")).statusCode, 404);
+
+    const done = await call("POST", `/projects/${classic.id}/migrate`, { name: "Http Upgraded" });
+    assert.equal(done.statusCode, 201);
+    assert.equal(done.json().flavor, "cli");
+    assert.equal(done.json().migration.sourceName, "Http Classic");
     await server.close();
   }],
   ["a missing CLI is reported as 424 with install guidance, not a crash", async () => {
