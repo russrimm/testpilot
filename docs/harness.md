@@ -28,6 +28,12 @@ The agents deploy to your own Foundry project; nothing here is shared. The examp
 - Open them at https://ai.azure.com, select your project, then **Agents**. Example model deployment:
   `gpt-5.4-mini` (GlobalStandard, 1,000K tokens per minute).
 
+![Agents tab filtered to Microsoft Foundry and Oil and Gas, listing two Foundry harness agents and showing Induced Seismicity Monitor with its configured model.](app/agents-foundry.png)
+
+*The same agents inside TestPilot: the **Microsoft Foundry** filter lists the harness agents by their Foundry names (for example
+`seismicity-monitor-harness`), and the header shows the model stored on the selected agent (the Oil and Gas filter is also on).
+Model names depend on the deployments in your project.*
+
 ## Prompt hierarchy
 
 Same layering as the other runtimes, generated from the code so it cannot drift:

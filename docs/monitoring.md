@@ -5,7 +5,20 @@ TestPilot monitors all agent activity from inside the app. There is nothing extr
 with free calls. Open it from the **Monitoring** tab (or `http://127.0.0.1:3001/#monitor`).
 
 ![Monitoring dashboard, top](monitoring/dashboard-top.png)
+
+*Top of the Monitoring tab: an overall health banner, tiles for turns, success rate, latency (p50/p95 with p99 and first
+token), tool calls, AI credits, tokens and in-flight turns, then turns over time and a data-source table with each source's
+status, probe latency, uptime, trend and agent-call count.*
+
 ![Monitoring dashboard, bottom](monitoring/dashboard-bottom.png)
+
+*Bottom of the Monitoring tab: the recent-turns table, with the failed turn showing the error text the runtime returned,
+next to successful turns with their duration, first-token time, tool count and credits.*
+
+![Monitoring dashboard, middle](monitoring/dashboard-mcp.png)
+
+*Middle of the Monitoring tab: per-tool calls, errors, average and p95 latency, credits and tokens per model, the MCP server
+panel, and the start of the recent-turns strip.*
 
 *Captured from live activity, with the real tool failure described [below](#a-real-problem-it-caught).*
 

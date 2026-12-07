@@ -206,6 +206,20 @@ not separately parsed subanswers, and do not validate every part of the original
 These are string heuristics with unit tests (`npm test`), not a judge model. Treat a verdict as a prompt to read the answer,
 especially "wrong" on the weather check. Agents without a source check (GitHub, Grid, Renewable) still get time, steps and cost.
 
+![Compare tab for Induced Seismicity Monitor with three editable questions, an Ask all button, and the table of what differs between the four platforms.](app/compare.png)
+
+*Current Compare tab (captured 2026-12-06, before asking anything). The three fields hold the original question and two
+follow-ups, **Ask all 3 questions** sends them together, and **What differs between the platforms** lists where each platform
+runs, how it reaches live data, which steps you can inspect, what usage it reports, and its model.*
+
 ![Compare tab: four platforms answering the same question](compare-top.png)
 
+*An earlier capture of one run (Induced Seismicity Monitor, Permian Basin). Each platform column shows its answer, a
+Correct, Wrong or Declined verdict from the source check, and its tool steps. The scorecard below lists answer, total time,
+steps and cost per turn with a label (Measured, Estimated). The agents in this capture were not all on the same model (see
+[models.md](models.md)), so read it as a picture of the layout, not a ranking of the platforms.*
+
 ![Capability matrix](compare-matrix.png)
+
+*The same tab with the capability table open, from the earlier build: one column per platform and one row per difference,
+as listed in the table at the top of this page.*

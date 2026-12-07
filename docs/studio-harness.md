@@ -27,6 +27,11 @@ that environment, then **Agents**. Look for the six **Bropilot GH ...** names. T
 no "GH" in their names. `pac copilot list` shows all twelve. Each has its own solution (`new_BropilotGH...`) in
 make.powerapps.com. All six are published.
 
+![Agents tab filtered to Microsoft Copilot Harness, listing three agents with their Copilot Studio schema names and the purple Microsoft Copilot Harness Agent tag.](agent-tags.png)
+
+*The gallery's agent-type filter set to **Microsoft Copilot Harness** (captured on an earlier build, so it lists three agents
+and shows no model). Each card shows the agent's Copilot Studio schema name, such as `new_BropilotGHSeismicity`, and the type tag.*
+
 ## What is configured
 
 - **Instructions:** the specialist's own prompt, the shared parent prompt (`LIVE_DATA_RULES`), then a harness layer that

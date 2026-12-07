@@ -9,6 +9,12 @@ the account you signed in with. The app adds a guided workflow, input validation
 > agent execution, deployment, evaluation and testing use Copilot Studio cloud services that can consume Copilot Credits.
 > Use a development or sandbox environment you are authorized to change. Built agents are not added to the gallery.
 
+![Build tab with three readiness cards: the msagent command-line tool is not ready, the account is signed out, and no environment is selected.](app/build.png)
+
+*The three cards at the top of the Build tab are steps 1 to 3 in the table below. Each shows a status pill. Here none is set up
+yet, so the CLI card shows the install command, the Account card offers **Sign in**, and the Environment card waits for sign-in.
+The **New agent** form appears underneath.*
+
 ## What you need
 
 - The **.NET 10 SDK** and the CLI: `dotnet tool install --global Microsoft.Agents.Hosting.Cli --prerelease` (update with

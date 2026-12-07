@@ -90,6 +90,17 @@ call the same specialist twice (the seismicity agent made two tool calls above);
 specialists would cost roughly 20 to 30 credits ($0.20 to $0.30), an extrapolation, not a measurement. Mission Control has
 no Copilot Studio version, so it incurs no Copilot Credits.
 
+![Monitoring tab tiles for turns, success rate, latency, tool calls, AI credits, tokens and in-flight turns, above the data-source table.](monitoring/dashboard-top.png)
+
+*Where to see your own spend: the **AI credits (SDK)** tile on the Monitoring tab shows credits, the dollar equivalent at
+$0.01 per credit, and credits per turn, next to the token counts. These are measured by the SDK; Copilot Studio figures
+are estimates and are labeled that way.*
+
+![Monitoring tab per-model table listing turns, credits, and tokens in and out for each SDK model.](monitoring/dashboard-mcp.png)
+
+*Further down, the model table breaks the credits and tokens out per model, and the runtime table shows the Copilot Studio
+estimate as a floor from the published rate.*
+
 ### How the number is built (verified)
 
 Each model call is billed as

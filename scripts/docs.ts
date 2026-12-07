@@ -204,6 +204,10 @@ const doc = `# Agents: prompt hierarchy and deployments
 Each agent is built from stacked prompt layers and shipped to two runtimes. Layers higher up are **parents**: every
 child inherits them and cannot remove them. The **original prompt** is the only layer written per agent.
 
+![Agents tab with the Copilot SDK filter on and Induced Seismicity Monitor selected, showing its tools, current model, and suggested questions.](app/agent-chat.png)
+
+*Each gallery card is one deployed agent. The header lists the tools that agent can call, and the model row shows which model it uses.*
+
 The ${specialists.length} specialists each ship to both runtimes. **${missionControl.name}** is the agentic layer on top: it ships to the
 Copilot SDK runtime only and, at run time, starts the specialists as its own child agents (see its section and the dotted
 edges in the diagram).
