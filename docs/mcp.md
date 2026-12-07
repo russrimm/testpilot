@@ -82,6 +82,9 @@ servers are separate processes and do not write to the dashboard.
 
 ![MCP panel on the Monitoring tab](monitoring/dashboard-mcp.png)
 
+*The **MCP server** panel lists each tool served over HTTP with its call count, error count and p95 latency. Above it, the
+per-tool and per-model tables come from the same dashboard.*
+
 (The two flagged errors in the screenshot are deliberate: `mcp:test` sends an invalid CVE to `get_epss` to prove errors are
 reported.)
 

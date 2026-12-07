@@ -19,17 +19,61 @@ deployments, not a guarantee that those agents exist in your environment.
 
 ## Screenshots
 
-These are real captures from earlier versions, before the Bropilot-to-TestPilot rename. They illustrate the gallery and
-SDK tool trace, not today's data, prices, deployment availability, or exact current layout. No screenshots were fabricated.
+The tab screenshots (Agents, Change model, Compare, Build, Help) were captured from the running app on 2026-12-06. The
+tool-call proof and the Monitoring dashboard are real captures from earlier versions, before the Bropilot-to-TestPilot
+rename, so they illustrate the layout, not today's data, prices, or deployment availability. No screenshots were
+fabricated.
 
-![Agent gallery with platform filters, Grid and Market Analyst selected, and three suggested NYISO questions.](docs/new-chat.png)
+### Agents tab
 
-*Browse specialists by industry and runtime, then choose a starter question or write your own.*
+![Agents tab with the Copilot SDK filter on, the six specialist agents in the gallery, and Induced Seismicity Monitor selected with its two tools, current model, and three suggested questions.](docs/app/agent-chat.png)
+
+*Browse specialists by industry and agent type, select a card, and start with a suggested question or write your own.
+The header shows the agent's tools and which model it uses.*
+
+![Agents tab with the Change model panel open for Induced Seismicity Monitor, showing the current model, a New model list, and a Review change button.](docs/app/change-model.png)
+
+*Change model lists the models available for that agent's platform. You review the change before it is applied. See
+[docs/models.md](docs/models.md).*
+
+### Compare tab
+
+![Compare tab for Induced Seismicity Monitor with three editable questions, an Ask all button, and the table of what differs between the four platforms.](docs/app/compare.png)
+
+*One agent, one question, four platforms at the same moment. The table below the questions lists what differs: where each
+runs, how it reaches live data, which steps you can inspect, what usage it reports, and its model. See
+[docs/platform-comparison.md](docs/platform-comparison.md).*
+
+### Live-data proof
 
 ![Induced Seismicity Monitor showing an expanded USGS earthquake tool call, its query arguments, and a sourced answer with magnitude and weekly event tables.](docs/proof/02-seismicity-monitor-app-1-tool-calls.png)
 
 *Inspect the actual tool arguments and returned source data alongside the answer. See the [proof gallery](docs/proof.md)
 for the original captures and source comparisons.*
+
+### Build tab
+
+![Build tab with three readiness cards: the msagent command-line tool is not ready, the account is signed out, and no environment is selected.](docs/app/build.png)
+
+*Build creates Copilot Studio agents with Microsoft's preview msagent command-line tool. The three cards show what is
+ready: the tool, your sign-in, and the environment. Here none is set up yet. See [docs/builder.md](docs/builder.md).*
+
+### Monitoring telemetry
+
+![Monitoring dashboard showing turn latency p50 9.7 s and p95 20.0 s with p99 and first-token time, a 98.5% success-rate ring, and a data-source table with each source's probe latency and agent-call p95.](docs/monitoring/dashboard-top.png)
+
+*Response time: turn latency percentiles (p50, p95, p99), time to first token, and per-source probe latency and p95.*
+
+![Monitoring dashboard recent-turns table with one failed turn showing its recorded error message, next to successful turns with their durations.](docs/monitoring/dashboard-bottom.png)
+
+*Errors: a failed turn is flagged with the error text the runtime returned. Tool, source and MCP error counts and rates
+sit in the same dashboard. Full details are in [docs/monitoring.md](docs/monitoring.md).*
+
+### Help & About tab
+
+![Help and About tab with the Getting started card: numbered steps for Agents, Change model and switching cards, plus guidance for Compare, Monitoring and Build.](docs/app/help.png)
+
+*Getting-started steps for each tab, with answers framed as informational, not operational or financial advice.*
 
 ## Agents and platforms
 

@@ -31,6 +31,16 @@ Pick an agent card, open **Change model**, choose a model, then **Review change*
 or **Apply to the live agent** for a cloud deployment. The app shows progress, then reads cloud settings back and only
 reports success if the stored value matches.
 
+![Agents tab with the Change model panel open for Induced Seismicity Monitor, showing the current model, a New model list, and a Review change button.](app/change-model.png)
+
+*The panel shows the agent's current model, a **New model** list drawn from that platform's catalog, and **Review change**.
+Nothing is saved until you review and confirm. **Refresh models** reloads the catalog after you fix sign-in.*
+
+![Agents tab filtered to Microsoft Foundry, showing Induced Seismicity Monitor with its configured model and the Change model button.](app/agents-foundry.png)
+
+*A Foundry agent works the same way. The model row reads **configured** here, meaning the value stored on the agent; the
+Compare tab shows the model Foundry reports for each response.*
+
 | Platform | What happens | Time |
 |---|---|---|
 | SDK | Saves this agent's default for new chats, Compare runs and delegated specialist sessions | immediate |
