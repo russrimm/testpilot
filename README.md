@@ -31,6 +31,17 @@ SDK tool trace, not today's data, prices, deployment availability, or exact curr
 *Inspect the actual tool arguments and returned source data alongside the answer. See the [proof gallery](docs/proof.md)
 for the original captures and source comparisons.*
 
+### Monitoring telemetry
+
+![Monitoring dashboard showing turn latency p50 9.7 s and p95 20.0 s with p99 and first-token time, a 98.5% success-rate ring, and a data-source table with each source's probe latency and agent-call p95.](docs/monitoring/dashboard-top.png)
+
+*Response time: turn latency percentiles (p50, p95, p99), time to first token, and per-source probe latency and p95.*
+
+![Monitoring dashboard recent-turns table with one failed turn showing its recorded error message, next to successful turns with their durations.](docs/monitoring/dashboard-bottom.png)
+
+*Errors: a failed turn is flagged with the error text the runtime returned. Tool, source and MCP error counts and rates
+sit in the same dashboard. Full details are in [docs/monitoring.md](docs/monitoring.md).*
+
 ## Agents and platforms
 
 | Vertical | Agent | Live data source |
