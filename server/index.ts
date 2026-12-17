@@ -8,19 +8,27 @@ import { BuilderService, registerBuilderRoutes } from "./builder.js";
 import { compareQuestion, compareQuestions, hasCheck, isCheckedComparePrompt, verdictFor } from "./compare.js";
 import { costFor, type TurnStats } from "./cost.js";
 import { RUNTIME_LABEL, deploymentsFor, type RuntimeKind } from "./deployments.js";
-import { FoundryRuntime } from "./foundry.js";
+import { FoundryRuntime, projectEndpoint } from "./foundry.js";
 import { registerMcpRoutes } from "./mcp.js";
 import { ConversationManager, type StreamEvent } from "./sessions.js";
 import { StudioRuntime } from "./studio.js";
 import { studioSchemaName } from "./studioNames.js";
 import { Telemetry } from "./telemetry.js";
-import { readModels, setModel } from "./models.js";
+import { readModels, setModel, type ModelInfo } from "./models.js";
+import { registerReadinessRoutes } from "./readiness.js";
+import { snapshotRun } from "./runMetadata.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const app = Fastify({ logger: { level: "info" } });
 const manager = new ConversationManager();
 const studio = new StudioRuntime();
 const foundry = new FoundryRuntime();
+registerReadinessRoutes(app, {
+  sdk: () => manager.authStatus(),
+  studio: () => studio.status(),
+  environment: () => process.env.STUDIO_ENVIRONMENT_ID,
+  project: projectEndpoint,
+});
 const telemetry = new Telemetry(process.env.TESTPILOT_DATA_DIR ?? join(root, "data"));
 // Copilot Studio agent builder (msagent CLI). Projects are local files under data/builder unless MSAGENT_PROJECTS_DIR says otherwise.
 const builder = new BuilderService({ root: process.env.MSAGENT_PROJECTS_DIR ?? join(process.env.TESTPILOT_DATA_DIR ?? join(root, "data"), "builder") });
@@ -96,18 +104,12 @@ app.post<{ Body: { agentId: string; runtime: RuntimeKind; model: string; provide
   reply.raw.end();
 });
 
-app.get("/api/status", async () => {
-  try {
-    return { ok: true, auth: await manager.authStatus() };
-  } catch (e) {
-    return { ok: false, error: (e as Error).message };
-  }
-});
-
 /** Runs one turn on one deployment: records telemetry, streams events, and reports per-turn stats with a labeled cost. */
-async function execute(kind: RuntimeKind, agentId: string, conversationId: string, message: string, model: string | undefined, out: (e: StreamEvent) => void, signal: AbortSignal) {
+async function execute(kind: RuntimeKind, agentId: string, conversationId: string, message: string, model: string | undefined, out: (e: StreamEvent) => void, signal: AbortSignal, modelInfo?: ModelInfo) {
   const agent = getAgent(agentId);
   if (kind === "sdk") model = manager.modelFor(conversationId, agentId, model);
+  const run = snapshotRun(agentId, kind, agent ? deploymentsFor(agent).find((d) => d.runtime === kind)?.ref ?? null : null, modelInfo, model);
+  out({ type: "run_started", run });
   const rec = telemetry.begin({ agentId, runtime: kind, model: kind === "sdk" ? model || undefined : undefined, conversationId });
   let answer = "";
   const emit = (e: StreamEvent) => {
@@ -144,6 +146,7 @@ async function execute(kind: RuntimeKind, agentId: string, conversationId: strin
     tokens: kind === "sdk" || kind === "foundry" ? { input: u.inputTokens + u.cacheReadTokens, cached: u.cacheReadTokens, output: u.outputTokens } : null,
     cost: costFor(kind, { ...u, ok: u.ok && !thrown }, { orchestrator: agent?.orchestrator, model: servedModel }),
     model: servedModel,
+    run,
   };
   out({ type: "stats", stats });
   rec.finish(signal.aborted, thrown);
@@ -187,16 +190,26 @@ app.post<{ Body: { agentId: string; prompt?: string } }>("/api/compare/run", asy
   const agent = getAgent(req.body?.agentId ?? "");
   if (!agent) return reply.code(404).send({ error: "Unknown agent" });
   const prompt = req.body.prompt?.trim() || compareQuestion(agent);
-
-  reply.hijack();
   const res = reply.raw;
-  const write = sse(res);
   const ac = new AbortController();
   res.on("close", () => ac.abort());
+  // Configuration reads are nonbillable and advisory; a failed read must not block chat.
+  let modelInfos: ModelInfo[] = [];
+  try {
+    let sdkError: string | undefined;
+    const sdk = await manager.listModels().catch((e: Error) => { sdkError = e.message; return []; });
+    modelInfos = await readModels(sdk, !!sdkError, sdkError);
+  } catch {
+    req.log.warn("Comparison model configuration read failed; model snapshots will be unknown.");
+  }
+  if (ac.signal.aborted) return;
+
+  reply.hijack();
+  const write = sse(res);
   await Promise.all(
     deploymentsFor(agent).map(async (d) => {
       const convId = `compare-${crypto.randomUUID()}`;
-      const out = await execute(d.runtime, agent.id, convId, prompt, undefined, (event) => write({ runtime: d.runtime, event }), ac.signal);
+      const out = await execute(d.runtime, agent.id, convId, prompt, undefined, (event) => write({ runtime: d.runtime, event }), ac.signal, modelInfos.find((m) => m.agentId === agent.id && m.runtime === d.runtime));
       const verdict = out.error ? ({ status: "unchecked", note: `No answer to check: ${out.error}`, truth: "" } as const) : isCheckedComparePrompt(agent, prompt) ? await verdictFor(agent.id, out.answer) : ({ status: "unchecked", note: "Custom question: no independent check.", truth: "" } as const);
       write({ runtime: d.runtime, result: { stats: out.stats, verdict, answer: out.answer, error: out.error } });
       // Compare turns are one-shot; release their sessions.

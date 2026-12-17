@@ -67,6 +67,11 @@ header h1 span { display: none; color: var(--muted); font-weight: 400; font-size
 .help li + li { margin-top: 8px; }
 .help-links { display: flex; flex-wrap: wrap; gap: 10px 20px; }
 .help a { color: var(--accent); text-underline-offset: 3px; }
+.readiness { flex: 1; min-height: 0; overflow: auto; padding: 20px; }
+.readiness > .panel { margin-bottom: 16px; }
+.readiness .b-steps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.readiness-target, .readiness code { overflow-wrap: anywhere; }
+.readiness details p { margin-top: 8px; }
 
 .mon { flex: 1; overflow: auto; padding: 16px 20px 28px; display: flex; flex-direction: column; gap: 16px; min-height: 0; }
 .mon > * { flex-shrink: 0; }

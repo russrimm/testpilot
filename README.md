@@ -15,6 +15,12 @@ keys for the included examples, but agent execution requires your own authorized
 The author's cloud deployments, credentials, and subscriptions are not included. Gallery entries describe configured
 deployments, not a guarantee that those agents exist in your environment.
 
+Open **Platform readiness** for an SDK-first setup checklist for all four runtimes, known account/target information,
+and **Recheck**. Checks use nonbillable authentication status and existing model reads; they do not sign in, switch
+environments, deploy, or send agent prompts. "Authenticated" means the SDK reports authentication, not proven chat
+permissions. Studio's cached account and Foundry's configured endpoint remain unverified. Successful catalog reads
+do not prove chat access, and failed model reads do not necessarily rule it out. Every gallery card stays inspectable.
+
 [Quick start](#run) · [Screenshots](#screenshots) · [Contributing](CONTRIBUTING.md) · [Live-data proof](docs/proof.md)
 
 ## Screenshots
@@ -118,6 +124,12 @@ scripts use; these are static definitions, not live deployment discovery. Foundr
 **Compare tab and cost.** Every reply in the chat shows its time, tool steps and cost, and each cost carries a label: **Measured** (service-reported), **Calculated** (reported tokens x a published price), **Estimated** (rate card; not a bill) or **Unknown**. The **Compare** tab can ask an original question, either of two agent-specific questions, or all three across an agent's platforms. Only the unchanged original source-check question (USGS count, CISA CVE IDs or NWS alert names) is scored; the added questions are not independently validated. Prompts remain editable; edited prompts are not accuracy-checked. A scorecard and capability matrix accompany the answers. Results of a 3-run benchmark, the cost basis per platform and the cautions are in [docs/platform-comparison.md](docs/platform-comparison.md); rerun with `npm run compare`.
 
 Switching tabs keeps the Compare prompt, running comparison, and results intact until you run another comparison, select another agent, or reload the page. Comparisons continue streaming while another tab is open.
+
+Comparison model labels are server-side configuration snapshots captured before invocation, including the effective
+saved SDK default. Later model refreshes do not relabel past results. Cloud configuration may come from the existing
+one-minute model cache; it is not proof of the answering model. A service-reported answering model, when present,
+is labeled separately. Both Studio harnesses support typed tools over MCP even though their activity adapter exposes
+no tool trace; "none shown" does not mean no tools ran.
 
 **Documentation:** [docs/agents.md](docs/agents.md) shows each agent's prompt hierarchy (platform → shared parent prompt →
 original prompt → tools → deployment → user prompt) and both of its deployments, with the verbatim prompts. It is generated

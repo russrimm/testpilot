@@ -40,7 +40,7 @@ try {
   // The rest of the app is not under test: give it quiet fixtures. Builder routes go to the real server.
   await page.route((url) => url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/builder/"), async (route) => {
     const path = new URL(route.request().url()).pathname;
-    const fixtures: Record<string, unknown> = { "/api/agents": [], "/api/status": { ok: true }, "/api/studio/status": { configured: false, signedIn: false }, "/api/models/live": { models: [] }, "/api/metrics": { health: "idle" } };
+    const fixtures: Record<string, unknown> = { "/api/agents": [], "/api/status": { ok: true }, "/api/readiness": { checkedAt: "2026-12-17T20:00:00Z", platforms: [] }, "/api/studio/status": { configured: false, signedIn: false }, "/api/models/live": { models: [] }, "/api/metrics": { health: "idle" } };
     assert.ok(path in fixtures, `Unexpected API request: ${path}`);
     await route.fulfill({ json: fixtures[path] });
   });

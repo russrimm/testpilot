@@ -59,6 +59,7 @@ export interface ChatMessage {
 }
 
 export type StreamEvent =
+  | { type: "run_started"; run: import("../../server/runMetadata").RunMetadata }
   | { type: "delta"; text: string }
   | { type: "tool_start"; id: string; name: string; args: unknown }
   | { type: "tool_end"; id: string; success: boolean; result: string }

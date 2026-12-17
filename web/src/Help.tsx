@@ -9,12 +9,14 @@ export function Help() {
         <section className="panel" aria-labelledby="help-start">
           <h3 id="help-start">Getting started</h3>
           <ol>
+            <li>Open <strong>Platform readiness</strong> for an SDK-first setup checklist, known account and target, and <strong>Recheck</strong>. Checks are nonbillable and advisory: cached sign-in and model reads cannot prove chat or tool access. All agent cards remain inspectable.</li>
             <li>Open <strong>Agents</strong>, filter by industry or agent type, and select a card. Each card represents one deployed agent.</li>
             <li>Try a sample prompt or ask your own question. Expand tool steps to see the live data behind the answer.</li>
             <li>Open <strong>Change model</strong> on any agent to choose from its harness's live catalog and review the change. SDK defaults are saved per agent; use <strong>New chat</strong> to apply one to a fresh conversation. Copilot Studio agents may require sign-in.</li>
             <li>Switch cards without losing your conversations. Replies keep streaming while you browse.</li>
           </ol>
           <p>Use <strong>Compare</strong> to ask an agent's platforms the same prompt: the original question plus two agent-specific questions. Prompts are editable; only the default prompt's original source check is scored where available, not the added questions. Open <strong>Monitoring</strong> for live health, latency, usage, and tool errors.</p>
+          <p>Both Studio harnesses can call typed tools through MCP, but this app's Studio activity adapter does not expose their tool trace. No steps shown does not mean no tools ran. Comparison model labels capture configuration at run start, including saved SDK defaults; only a model explicitly reported in a service response is labeled service-confirmed.</p>
           <p>Use <strong>Build</strong> to create your own Copilot Studio agent with Microsoft's preview <code>msagent</code> CLI: sign in, pick a nonproduction environment, write or start from instructions, then deploy a draft, publish when ready, and test it. Uploading, publishing, and deleting each ask first, and live requests can use Copilot Credits.</p>
           <p>Answers are informational, not operational or financial advice. Check cited sources and timestamps before acting.</p>
         </section>

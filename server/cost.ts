@@ -1,5 +1,6 @@
 import type { RuntimeKind } from "./deployments.js";
 import { HARNESS_MODEL } from "./harness.js";
+import type { RunMetadata } from "./runMetadata.js";
 
 /**
  * How a cost figure was obtained. Shown next to every number so an estimate is never mistaken for a bill.
@@ -30,6 +31,7 @@ export interface TurnStats {
   cost: Cost;
   /** The model that served this turn, when the platform reports it (Foundry does; Copilot Studio does not). */
   model?: string;
+  run?: RunMetadata;
 }
 
 /** Published prices, so the arithmetic can be audited. Update with the retrieval date when they change. */

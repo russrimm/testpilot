@@ -7,6 +7,7 @@ import { StatsLine } from "./Stats";
 import { Monitor } from "./Monitor";
 import { Help } from "./Help";
 import { ModelLine, ModelPanel, modelOf, useLiveModels, type ModelInfo } from "./Models";
+import { Readiness, READINESS_LABEL, useReadiness } from "./Readiness";
 
 const VERTICAL_LABEL: Record<Vertical, string> = { "cross-industry": "Cross-industry", "oil-gas": "Oil & Gas", energy: "Energy & Utilities" };
 const HEALTH_DOT: Record<string, string> = { healthy: "●", degraded: "▲", critical: "■", idle: "○" };
@@ -21,10 +22,10 @@ interface ChatState {
 }
 const blankChat = (model: string): ChatState => ({ conversationId: crypto.randomUUID(), model, messages: [], busy: false, draft: "" });
 
-type View = "agents" | "monitor" | "compare" | "build" | "help";
+type View = "agents" | "monitor" | "compare" | "build" | "help" | "setup";
 
 export function App() {
-  const [view, setViewState] = useState<View>(() => (location.hash === "#monitor" ? "monitor" : location.hash === "#compare" ? "compare" : location.hash === "#build" ? "build" : location.hash === "#help" ? "help" : "agents"));
+  const [view, setViewState] = useState<View>(() => (location.hash === "#setup" ? "setup" : location.hash === "#monitor" ? "monitor" : location.hash === "#compare" ? "compare" : location.hash === "#build" ? "build" : location.hash === "#help" ? "help" : "agents"));
   // The builder starts the msagent CLI to read its status, so it is mounted only once someone opens it, and then kept so its work survives tab switches.
   const [builderOpened, setBuilderOpened] = useState(view === "build");
   const setView = (v: View) => {
@@ -41,6 +42,7 @@ export function App() {
   }, []);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
   const live = useLiveModels();
+  const readiness = useReadiness();
   const [status, setStatus] = useState<{ ok: boolean; error?: string } | null>(null);
   const [studio, setStudio] = useState<StudioStatus>({ configured: false, signedIn: false });
   const [signingIn, setSigningIn] = useState(false);
@@ -96,13 +98,20 @@ export function App() {
     rerender((n) => n + 1);
   };
 
-  const refreshStudio = useCallback(() => fetch("/api/studio/status").then((r) => r.json()).then(setStudio).catch(() => {}), []);
+  const refreshStudio = useCallback(() => fetch("/api/studio/status").then(async (r) => {
+    if (!r.ok) throw new Error(`Studio status read failed (HTTP ${r.status})`);
+    setStudio(await r.json());
+  }).catch((e: Error) => setStudio({ configured: false, signedIn: false, error: e.message })), []);
+  const refreshStatus = useCallback(() => fetch("/api/status").then(async (r) => {
+    if (!r.ok) throw new Error(`Copilot status read failed (HTTP ${r.status})`);
+    setStatus(await r.json());
+  }).catch((e: Error) => setStatus({ ok: false, error: e.message })), []);
 
   useEffect(() => {
     fetch("/api/agents").then((r) => r.json()).then(setAgents).catch(() => setStatus({ ok: false, error: "Cannot reach server" }));
-    fetch("/api/status").then((r) => r.json()).then(setStatus).catch(() => {});
+    void refreshStatus();
     void refreshStudio();
-  }, [refreshStudio]);
+  }, [refreshStudio, refreshStatus]);
 
   const signIn = async () => {
     setSigningIn(true);
@@ -116,7 +125,7 @@ export function App() {
         await new Promise((r) => setTimeout(r, 2000));
         const s: StudioStatus = await (await fetch("/api/studio/status")).json();
         setStudio(s);
-        if (s.signedIn) return;
+        if (s.signedIn) { void readiness.refresh(); return; }
         if (s.error) throw new Error(s.error);
         if (!s.signingIn) throw new Error("Sign-in did not complete. Try again.");
       }
@@ -159,20 +168,21 @@ export function App() {
             Monitoring <span className={`health-dot ${health}`} aria-label={`health: ${health}`}>{HEALTH_DOT[health] ?? "○"}</span>
           </button>
           <button role="tab" aria-selected={view === "help"} className={view === "help" ? "active" : ""} onClick={() => setView("help")}>Help &amp; About</button>
+          <button role="tab" aria-selected={view === "setup"} className={view === "setup" ? "active" : ""} onClick={() => setView("setup")}>Platform readiness</button>
         </div>
         <div className="header-right">
           {(runtime === "studio" || runtime === "studio-gh") && studio.configured && (studio.signedIn
-            ? <span className="pill ok" title={studio.user}>Signed in</span>
+            ? <span className="pill" title={studio.user}>Studio account cached</span>
             : <button className="signin" onClick={signIn} disabled={signingIn}>{signingIn ? "Check your browser…" : "Sign in to Copilot Studio"}</button>)}
           <ModelLine info={selectedModel} loading={live.loading} sdkChoice={selected && runtime === "sdk" ? sdkChoice(selected.key) : undefined} />
-          <span className={`pill ${status?.ok ? "ok" : "bad"}`} title={status?.error}>{status ? (status.ok ? "Copilot connected" : "Copilot not ready") : "…"}</span>
+          <span className={`pill ${status?.ok ? "ok" : "bad"}`} title={status?.error ?? "SDK authentication only; chat access is unverified."}>{status ? (status.ok ? "Copilot authenticated" : status.error ? "Copilot status unknown" : "Copilot sign-in required") : "…"}</span>
         </div>
       </header>
       {signInError && <div className="banner bad">⚠ {signInError}</div>}
       {live.error && <div className="banner bad">Model discovery failed: {live.error} <button type="button" onClick={() => void live.refresh(true)}>Refresh models</button></div>}
-      <Compare agents={agents} studioReady={studio.signedIn} models={live.models} hidden={view !== "compare"} />
+      <Compare agents={agents} studioReady={studio.signedIn} hidden={view !== "compare"} />
       {builderOpened && <Builder hidden={view !== "build"} />}
-      {view === "help" ? <Help /> : view === "monitor" ? <Monitor /> : view === "compare" || view === "build" ? null : (
+      {view === "setup" ? <Readiness readiness={readiness} models={live.models} modelError={live.error} onRecheck={async () => { await Promise.all([readiness.refresh(), refreshStatus(), refreshStudio(), live.refresh(true)]); }} /> : view === "help" ? <Help /> : view === "monitor" ? <Monitor /> : view === "compare" || view === "build" ? null : (
       <>
       <div className="banner">Live data: agents query NYISO, NOAA/NWS, USGS, Open-Meteo, GitHub, Microsoft MSRC, CISA and FIRST.org in real time. Nothing is simulated; analysis is informational, not operational or financial advice.</div>
       <main>
@@ -198,6 +208,7 @@ export function App() {
                   <small>{VERTICAL_LABEL[a.vertical]} · {d.runtime === "sdk" ? `${a.tools.length} ${a.tools.length === 1 ? "tool" : "tools"}` : d.ref}</small>
                   <div className="tags">
                     <span className={`runtime-tag ${d.runtime} on`}>{d.label}</span>
+                    <span className="chat-state">{readiness.error ? "Status unknown" : (() => { const p = readiness.data?.platforms.find((p) => p.runtime === d.runtime); return p ? READINESS_LABEL[p.state] : "Status unchecked"; })()}</span>
                     {chatsRef.current[key]?.busy ? <span className="chat-state busy">● replying…</span> : chatsRef.current[key]?.messages.length ? <span className="chat-state">💬 chat kept</span> : null}
                   </div>
                   <ModelLine info={modelOf(live.models, a.id, d.runtime)} loading={live.loading} sdkChoice={d.runtime === "sdk" ? sdkChoice(key) : undefined} />
@@ -220,6 +231,7 @@ export function App() {
               onDraft={(text) => patch(selected.key, (c) => ({ ...c, draft: text }))}
               onStop={() => aborts.current.get(selected.key)?.abort()}
               onNew={() => newChat(selected.key)}
+              onSetup={() => setView("setup")}
             />
           ) : <div className="empty">Pick an agent from the gallery to start chatting.</div>}
         </section>
@@ -230,7 +242,7 @@ export function App() {
   );
 }
 
-function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, onSend, onDraft, onStop, onNew }: {
+function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, onSend, onDraft, onStop, onNew, onSetup }: {
   agent: AgentInfo;
   runtime: Runtime;
   chat: ChatState;
@@ -241,6 +253,7 @@ function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, on
   onDraft: (text: string) => void;
   onStop: () => void;
   onNew: () => void;
+  onSetup: () => void;
 }) {
   const { messages, busy, draft: input } = chat;
   const endRef = useRef<HTMLDivElement>(null);
@@ -274,7 +287,7 @@ function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, on
       <div className="messages">
         {studioUnavailable
           ? <div className="notice">{agent.name} has no {RUNTIME_LABEL[runtime]}. Available as: {agent.deployments.map((d) => d.label).join(", ")}.</div>
-          : blocked && <div className="notice">Sign in to Copilot Studio (top right) to chat with the published agent.</div>}
+          : blocked && <div className="notice">Studio configuration or sign-in has not been established. <button type="button" onClick={onSetup}>Review platform readiness</button></div>}
         {messages.length === 0 && (
           <div className="samples">
             <p>Try:</p>

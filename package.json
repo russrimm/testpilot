@@ -17,7 +17,7 @@
     "docs": "tsx scripts/docs.ts",
     "proof": "tsx scripts/proof.ts",
     "monitor:shot": "tsx scripts/monitor-shot.ts",
-    "test": "node --test scripts/setup-test.mjs scripts/source-latency-test.mjs && tsx scripts/monitor-test.ts && tsx scripts/compare-test.ts && tsx scripts/mcp-auth-test.ts && tsx scripts/deployments-test.ts && tsx scripts/models-test.ts && tsx scripts/studio-tools-test.ts && tsx scripts/builder-test.ts",
+    "test": "node --test scripts/setup-test.mjs scripts/source-latency-test.mjs && tsx scripts/readiness-test.ts && tsx scripts/monitor-test.ts && tsx scripts/compare-test.ts && tsx scripts/mcp-auth-test.ts && tsx scripts/deployments-test.ts && tsx scripts/models-test.ts && tsx scripts/studio-tools-test.ts && tsx scripts/builder-test.ts",
     "test:compare:browser": "tsx scripts/compare-browser-test.ts",
     "audit": "tsx scripts/audit.ts",
     "test:builder:browser": "tsx scripts/builder-browser-test.ts",
