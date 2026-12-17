@@ -85,15 +85,28 @@ async function getJson<T>(url: string, token: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export interface StudioEnvironment {
+  properties: {
+    runtimeEndpoints: Record<string, string>;
+    linkedEnvironmentMetadata?: { instanceUrl?: string };
+  };
+}
+
+/** Use the configured Power Platform environment, independently of PAC's selected organization or auth profile. */
+export async function studioEnvironment(environment: string): Promise<StudioEnvironment> {
+  if (!environment || !SAFE.test(environment)) throw new Error("Set STUDIO_ENVIRONMENT_ID to the intended Power Platform environment ID.");
+  return getJson<StudioEnvironment>(
+    `https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/${environment}?api-version=2020-10-01`,
+    await azureToken("https://service.powerapps.com/"),
+  );
+}
+
 /** Resolve the regional authoring endpoint rather than assuming the environment is in the US. */
 export async function studioCatalogs(): Promise<{ studio: ModelOption[]; "studio-gh": ModelOption[] }> {
   const environment = process.env.STUDIO_ENVIRONMENT_ID;
   const tenant = process.env.STUDIO_TENANT_ID;
   if (!environment || !tenant || !SAFE.test(environment) || !SAFE.test(tenant)) throw new Error("Set STUDIO_ENVIRONMENT_ID and STUDIO_TENANT_ID to discover Copilot Studio models.");
-  const [bapToken, token] = await Promise.all([azureToken("https://service.powerapps.com/"), azureToken("https://api.powerplatform.com")]);
-  const env = await getJson<{ properties: { runtimeEndpoints: Record<string, string> } }>(
-    `https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/environments/${environment}?api-version=2020-10-01`, bapToken,
-  );
+  const [env, token] = await Promise.all([studioEnvironment(environment), azureToken("https://api.powerplatform.com")]);
   const endpoint = env.properties.runtimeEndpoints["microsoft.PowerVirtualAgents"];
   if (!endpoint) throw new Error("The environment did not report a Copilot Studio authoring endpoint.");
   const host = new URL(endpoint);

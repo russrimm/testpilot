@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changeFoundryModel, changeGhSeries, friendlyName, readConfig, readFoundryVersion, readHint, requireModelOption, setHint, setModel, setSeries, warningFor, writeModelChoice } from "../server/models.js";
+import { changeFoundryModel, changeGhSeries, friendlyName, readConfig, readFoundryVersion, readHint, requireModelOption, setHint, setModel, setSeries, setStandard, warningFor, writeModelChoice } from "../server/models.js";
 import { foundryOptions, studioOptions, type FoundryModel, type StudioModel, type StudioModelFamily } from "../server/modelCatalogs.js";
 import { describePacFailure } from "../server/pac.js";
+import { resolveOrgUrl } from "../server/dataverse.js";
 import { ConversationManager } from "../server/sessions.js";
 
 /** A pac stand-in that, like the real one, refuses pull and push outside a workspace that has its .mcs sync state. */
-function fakePac(settings: string) {
+function fakePac(settings: string, fileName = "settings.mcs.yml") {
   const calls: string[][] = [];
   const pushed: { dir: string; settings: string }[] = [];
   const pac = async (args: string[]) => {
@@ -18,13 +19,13 @@ function fakePac(settings: string) {
     if (verb === "clone") {
       const dir = join(args[args.indexOf("--output-dir") + 1], "Agent");
       mkdirSync(join(dir, ".mcs"), { recursive: true });
-      writeFileSync(join(dir, "settings.mcs.yml"), settings);
+      writeFileSync(join(dir, fileName), settings);
       return "Clone complete.";
     }
     if (verb === "pull" || verb === "push") {
       const dir = args[args.indexOf("--project-dir") + 1];
       if (!existsSync(join(dir, ".mcs"))) throw new Error("No synced workspace found at the specified directory. Run 'pac copilot clone' first.");
-      if (verb === "push") pushed.push({ dir, settings: readFileSync(join(dir, "settings.mcs.yml"), "utf8") });
+      if (verb === "push") pushed.push({ dir, settings: readFileSync(join(dir, fileName), "utf8") });
     }
     return "";
   };
@@ -75,6 +76,71 @@ function fakeFoundry(selected: string | undefined = "1") {
 }
 
 const tests: [string, () => void | Promise<void>][] = [
+  ["Dataverse resolves the configured Studio environment when PAC has no active environment", async () => {
+    const calls: string[] = [];
+    const org = await resolveOrgUrl({ STUDIO_ENVIRONMENT_ID: "11111111-1111-1111-1111-111111111111" }, async (args) => {
+      assert.fail(`Configured discovery must not depend on PAC: ${args.join(" ")}`);
+    }, async (environment) => {
+      calls.push(environment);
+      return { properties: { runtimeEndpoints: {}, linkedEnvironmentMetadata: { instanceUrl: "https://configured.crm.dynamics.com/" } } };
+    });
+    assert.equal(org, "https://configured.crm.dynamics.com");
+    assert.deepEqual(calls, ["11111111-1111-1111-1111-111111111111"]);
+  }],
+  ["Dataverse explicit URL overrides PAC and the Studio environment without querying another organization", async () => {
+    const org = await resolveOrgUrl({ DATAVERSE_URL: "https://explicit.crm.dynamics.com/", STUDIO_ENVIRONMENT_ID: "other-environment" }, async () => {
+      assert.fail("An explicit Dataverse URL must not require PAC's active environment.");
+    }, async () => {
+      assert.fail("An explicit Dataverse URL must not query environment metadata.");
+    });
+    assert.equal(org, "https://explicit.crm.dynamics.com");
+  }],
+  ["Dataverse retains the PAC current-profile fallback only when no target is configured", async () => {
+    assert.equal(await resolveOrgUrl({}, async (args) => {
+      assert.deepEqual(args, ["org", "who"]);
+      return "Org URL: https://active.crm.dynamics.com\n";
+    }), "https://active.crm.dynamics.com");
+  }],
+  ["Dataverse rejects invalid explicit configuration without falling back to PAC defaults", async () => {
+    for (const env of [
+      { DATAVERSE_URL: "" }, { DATAVERSE_URL: "http://insecure.crm.dynamics.com" },
+      { DATAVERSE_URL: "https://example.com/path" }, { DATAVERSE_URL: "https://user:pass@example.com" },
+      { STUDIO_ENVIRONMENT_ID: "" }, { STUDIO_ENVIRONMENT_ID: "../other-environment" },
+    ]) {
+      await assert.rejects(resolveOrgUrl(env, async () => {
+        assert.fail("Invalid explicit configuration must fail before invoking PAC.");
+      }), /DATAVERSE_URL|STUDIO_ENVIRONMENT_ID/);
+    }
+  }],
+  ["Dataverse configured-target failures preserve setup guidance and never retry an unrelated active environment", async () => {
+    for (const env of [{ STUDIO_ENVIRONMENT_ID: "configured-environment" }, {}]) {
+      let pacAttempts = 0;
+      let metadataAttempts = 0;
+      const failure = new Error(env.STUDIO_ENVIRONMENT_ID
+        ? "Model discovery returned HTTP 403 for configured environment metadata."
+        : "pac org who failed: No active environment set for the current auth profile.");
+      await assert.rejects(resolveOrgUrl(env, async () => {
+        pacAttempts++;
+        if (env.STUDIO_ENVIRONMENT_ID) assert.fail("A failed configured lookup must not try the PAC active environment.");
+        throw failure;
+      }, async () => {
+        metadataAttempts++;
+        throw failure;
+      }), (e: unknown) => e instanceof Error && e.message.includes(failure.message)
+        && /STUDIO_ENVIRONMENT_ID/.test(e.message) && /DATAVERSE_URL/.test(e.message));
+      assert.equal(pacAttempts, env.STUDIO_ENVIRONMENT_ID ? 0 : 1);
+      assert.equal(metadataAttempts, env.STUDIO_ENVIRONMENT_ID ? 1 : 0);
+    }
+    const noPac = async () => { assert.fail("Configured resolution must not query PAC."); };
+    for (const instanceUrl of [undefined, "http://insecure.crm.dynamics.com", "https://example.com/path"]) {
+      await assert.rejects(resolveOrgUrl({ STUDIO_ENVIRONMENT_ID: "configured-environment" }, noPac, async () => ({
+        properties: { runtimeEndpoints: {}, linkedEnvironmentMetadata: { instanceUrl } },
+      })), /Dataverse URL.*DATAVERSE_URL/);
+    }
+    assert.equal(await resolveOrgUrl({ STUDIO_ENVIRONMENT_ID: "configured-environment" }, noPac, async () => ({
+      properties: { runtimeEndpoints: {}, linkedEnvironmentMetadata: { instanceUrl: "https://recovered.crm.dynamics.com" } },
+    })), "https://recovered.crm.dynamics.com");
+  }],
   ["Foundry model reads follow the endpoint's selected version, not a newer unselected draft", async () => {
     const fake = fakeFoundry();
     const version = await readFoundryVersion("seismicity-monitor-harness", fake.request);
@@ -264,16 +330,60 @@ const tests: [string, () => void | Promise<void>][] = [
   ["GitHub harness: the change runs on a clone with sync state, never pulls the committed workspace", async () => {
     const fake = fakePac("agentSettings:\n    model:\n      series: Sonnet46\n");
     const logs: string[] = [];
-    const result = await changeGhSeries("new_X", "claude-sonnet-5-5", (l) => logs.push(l), { pac: fake.pac, readSeries: async () => "claude-sonnet-5-5" });
+    const orgUrl = async () => "https://configured.crm.dynamics.com";
+    const result = await changeGhSeries("new_X", "claude-sonnet-5-5", (l) => logs.push(l), { pac: fake.pac, orgUrl, readSeries: async () => "claude-sonnet-5-5" });
     assert.equal(result.current, "claude-sonnet-5-5");
     assert.deepEqual(fake.calls.map((c) => c[1]), ["clone", "push", "publish"]);
+    for (const call of fake.calls.filter((c) => c[1] !== "push")) {
+      assert.equal(call[call.indexOf("--environment") + 1], "https://configured.crm.dynamics.com");
+    }
+    assert.ok(!fake.calls[1].includes("--environment"), "push uses clone metadata; it has no environment flag");
     assert.match(fake.pushed[0].settings, /series: claude-sonnet-5-5/);
     assert.ok(!fake.pushed[0].dir.includes("copilot-studio-harness"));
     assert.ok(!existsSync(fake.pushed[0].dir), "the temporary clone is removed");
     await assert.rejects(
-      changeGhSeries("new_X", "claude-sonnet-5-5", () => undefined, { pac: fake.pac, readSeries: async () => "Sonnet46" }),
+      changeGhSeries("new_X", "claude-sonnet-5-5", () => undefined, { pac: fake.pac, orgUrl, readSeries: async () => "Sonnet46" }),
       /still reports Sonnet46/,
     );
+  }],
+  ["GitHub model changes stop before cloning when the intended environment cannot be resolved", async () => {
+    await assert.rejects(changeGhSeries("new_X", "Sonnet46", () => {}, {
+      orgUrl: async () => { throw new Error("Configure STUDIO_ENVIRONMENT_ID or DATAVERSE_URL."); },
+      pac: async () => { assert.fail("An unresolved target must not run a model-change command."); },
+      readSeries: async () => { assert.fail("An unresolved target must not be read back."); },
+    }), /Configure STUDIO_ENVIRONMENT_ID/);
+  }],
+  ["Standard model changes scope clone and publish to the resolved environment and preserve sync state", async () => {
+    const fake = fakePac("aISettings:\n  model:\n    modelNameHint: GPT5Chat\n", "agent.mcs.yml");
+    const result = await setStandard("new_X", { id: "Sonnet46", name: "Sonnet", provider: "Anthropic", studioKind: "CurrentModels", verified: true }, () => {}, {
+      pac: fake.pac,
+      orgUrl: async () => "https://configured.crm.dynamics.com",
+      readModel: async () => ({ hint: "Sonnet46", provider: "Anthropic" }),
+    });
+    assert.equal(result.current, "Sonnet46");
+    assert.deepEqual(fake.calls.map((c) => c[1]), ["clone", "push", "publish"]);
+    for (const call of fake.calls.filter((c) => c[1] !== "push")) {
+      assert.equal(call[call.indexOf("--environment") + 1], "https://configured.crm.dynamics.com");
+    }
+    assert.ok(!fake.calls[1].includes("--environment"));
+    assert.deepEqual(readHint(fake.pushed[0].settings), { hint: "Sonnet46", provider: "Anthropic" });
+    assert.ok(!existsSync(fake.pushed[0].dir));
+  }],
+  ["Studio model changes never publish when a scoped clone fails", async () => {
+    const calls: string[][] = [];
+    const io = {
+      orgUrl: async () => "https://configured.crm.dynamics.com",
+      pac: async (args: string[]) => {
+        calls.push(args);
+        assert.equal(args[args.indexOf("--environment") + 1], "https://configured.crm.dynamics.com");
+        throw new Error("Access denied to configured environment.");
+      },
+      readSeries: async () => { assert.fail("Clone failure must stop readback."); },
+      readModel: async () => { assert.fail("Clone failure must stop readback."); },
+    };
+    await assert.rejects(changeGhSeries("new_X", "Sonnet46", () => {}, io), /Access denied to configured environment/);
+    await assert.rejects(setStandard("new_X", { id: "Sonnet46", name: "Sonnet", studioKind: "CurrentModels", verified: true }, () => {}, io), /Access denied to configured environment/);
+    assert.deepEqual(calls.map((args) => args[1]), ["clone", "clone"]);
   }],
   ["pac failures name the command and the reason, without banner lines or secrets", () => {
     const err = Object.assign(new Error("Command failed: pac copilot pull --project-dir x"), {

@@ -1,17 +1,38 @@
 import { exec } from "node:child_process";
 import { pacAsync } from "./pac.js";
+import { studioEnvironment } from "./modelCatalogs.js";
 
 // Dataverse access for the Copilot Studio environment, using the signed-in Azure CLI and Power Platform CLI. Never log tokens.
 
 let orgCache: string | undefined;
 let tokenCache: { value: string; at: number } | undefined;
 
-/** The environment's Dataverse URL: DATAVERSE_URL, else the organization the pac auth profile points at. */
+/** DATAVERSE_URL, then STUDIO_ENVIRONMENT_ID, else the PAC profile's active organization. */
 export async function orgUrl(): Promise<string> {
   if (orgCache) return orgCache;
-  const url = process.env.DATAVERSE_URL?.replace(/\/$/, "") ?? /Org URL:\s*(https:\/\/\S+?)\/?\s*$/m.exec(await pacAsync(["org", "who"]))?.[1];
-  if (!url || !/^https:\/\/[\w.-]+$/.test(url)) throw new Error("Could not determine the Dataverse URL. Set DATAVERSE_URL, or select an environment with `pac auth`.");
-  orgCache = url;
+  orgCache = await resolveOrgUrl();
+  return orgCache;
+}
+
+export async function resolveOrgUrl(env: NodeJS.ProcessEnv = process.env, pac = pacAsync, readEnvironment = studioEnvironment): Promise<string> {
+  let url = env.DATAVERSE_URL?.replace(/\/$/, "");
+  if (env.DATAVERSE_URL === undefined) {
+    const environment = env.STUDIO_ENVIRONMENT_ID;
+    try {
+      if (environment !== undefined) {
+        const metadata = await readEnvironment(environment);
+        url = metadata.properties.linkedEnvironmentMetadata?.instanceUrl?.replace(/\/$/, "");
+      } else {
+        url = /Org URL:\s*(https:\/\/\S+?)\/?\s*$/m.exec(await pac(["org", "who"]))?.[1];
+      }
+    } catch (e) {
+      const guidance = environment !== undefined
+        ? "Check Azure CLI sign-in and STUDIO_ENVIRONMENT_ID, or set DATAVERSE_URL to the intended environment's HTTPS URL."
+        : "Set STUDIO_ENVIRONMENT_ID or DATAVERSE_URL, or explicitly select an environment with `pac env select`.";
+      throw new Error(`${e instanceof Error ? e.message : String(e)} ${guidance}`, { cause: e });
+    }
+  }
+  if (!url || !/^https:\/\/[\w.-]+$/.test(url)) throw new Error("Could not determine a valid Dataverse URL. Set DATAVERSE_URL to the intended environment's HTTPS URL, or check STUDIO_ENVIRONMENT_ID and its linked Dataverse organization.");
   return url;
 }
 
