@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { agents, getAgent } from "./agents.js";
-import { dv } from "./dataverse.js";
+import { dv, orgUrl } from "./dataverse.js";
 import { deploymentsFor, type RuntimeKind } from "./deployments.js";
 import { foundryToken, projectEndpoint } from "./foundry.js";
 import { studioGhAgents } from "./harness.js";
@@ -363,6 +363,7 @@ async function setGh(schema: string, model: string, log: (l: string) => void): P
   if (!studioGhAgents.some((g) => g.schema === schema)) throw new Error("Unknown GitHub harness agent.");
   return changeGhSeries(schema, model, log, {
     pac: pacAsync,
+    orgUrl,
     readSeries: async (s) => {
       const rows = await dv<{ value: { configuration: string }[] }>(`bots?$select=configuration&$filter=schemaname eq '${s}'`);
       return /"series"\s*:\s*"([^"]+)"/.exec(String(rows.value[0]?.configuration))?.[1];
@@ -372,6 +373,7 @@ async function setGh(schema: string, model: string, log: (l: string) => void): P
 
 export interface GhChangeIo {
   pac: (args: string[]) => Promise<string>;
+  orgUrl: () => Promise<string>;
   readSeries: (schema: string) => Promise<string | undefined>;
 }
 
@@ -380,17 +382,18 @@ export interface GhChangeIo {
  * A temporary clone always has it and carries the live agent, as for the Standard agents.
  */
 export async function changeGhSeries(schema: string, model: string, log: (l: string) => void, io: GhChangeIo): Promise<SetResult> {
+  const environment = await io.orgUrl();
   const work = mkdtempSync(join(tmpdir(), "tp-model-"));
   try {
     log("Cloning the agent...");
-    await io.pac(["copilot", "clone", "--bot", schema, "--output-dir", work]);
+    await io.pac(["copilot", "clone", "--bot", schema, "--output-dir", work, "--environment", environment]);
     const dir = join(work, readdirSync(work)[0]);
     const path = join(dir, "settings.mcs.yml");
     writeFileSync(path, setSeries(readFileSync(path, "utf8"), model));
     log("Pushing the change...");
     await io.pac(["copilot", "push", "--project-dir", dir]);
     log("Publishing...");
-    await io.pac(["copilot", "publish", "--bot", schema]);
+    await io.pac(["copilot", "publish", "--bot", schema, "--environment", environment]);
     log("Reading the agent back...");
     const after = await io.readSeries(schema);
     if (after !== model) throw new Error(`The agent still reports ${after ?? "no model"} after the change.`);
@@ -400,23 +403,36 @@ export async function changeGhSeries(schema: string, model: string, log: (l: str
   }
 }
 
-async function setStandard(schema: string, option: ModelOption, log: (l: string) => void): Promise<SetResult> {
+interface StandardChangeIo {
+  pac: (args: string[]) => Promise<string>;
+  orgUrl: () => Promise<string>;
+  readModel: (schema: string) => Promise<ReturnType<typeof readHint>>;
+}
+
+export async function setStandard(schema: string, option: ModelOption, log: (l: string) => void, io: StandardChangeIo = {
+  pac: pacAsync,
+  orgUrl,
+  readModel: async (s) => {
+    const rows = await dv<{ value: { data: string }[] }>(`botcomponents?$select=data&$filter=schemaname eq '${s}.gpt.default'`);
+    return readHint(String(rows.value[0]?.data));
+  },
+}): Promise<SetResult> {
   const { id: model, provider, studioKind } = option;
   if (!studioKind) throw new Error("The catalog did not report the Standard model's type.");
+  const environment = await io.orgUrl();
   const work = mkdtempSync(join(tmpdir(), "tp-model-"));
   try {
     log("Cloning the agent...");
-    await pacAsync(["copilot", "clone", "--bot", schema, "--output-dir", work]);
+    await io.pac(["copilot", "clone", "--bot", schema, "--output-dir", work, "--environment", environment]);
     const dir = join(work, readdirSync(work)[0]);
     const path = join(dir, "agent.mcs.yml");
     writeFileSync(path, setHint(readFileSync(path, "utf8"), model, provider, studioKind));
     log("Pushing the change...");
-    await pacAsync(["copilot", "push", "--project-dir", dir]);
+    await io.pac(["copilot", "push", "--project-dir", dir]);
     log("Publishing...");
-    await pacAsync(["copilot", "publish", "--bot", schema]);
+    await io.pac(["copilot", "publish", "--bot", schema, "--environment", environment]);
     log("Reading the agent back...");
-    const rows = await dv<{ value: { data: string }[] }>(`botcomponents?$select=data&$filter=schemaname eq '${schema}.gpt.default'`);
-    const after = readHint(String(rows.value[0]?.data));
+    const after = await io.readModel(schema);
     if (after.hint !== model || (after.kind ?? "CurrentModels") !== studioKind || (studioKind === "CurrentModels" && (after.provider ?? "OpenAI") !== (provider ?? "OpenAI"))) throw new Error(`The agent's model settings did not match ${model} after the change.`);
     return { current: model, currentName: friendlyName("studio", model), note: "Copilot Studio does not validate model identifiers and does not report the model that answers. Confirm the model in the agent's settings in Copilot Studio." };
   } finally {

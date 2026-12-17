@@ -67,6 +67,19 @@ The Studio regional endpoint is resolved through the environment's Business Appl
 authentication. Set `STUDIO_ENVIRONMENT_ID` and `STUDIO_TENANT_ID` and sign in to the appropriate directory with Azure CLI.
 Foundry discovery uses the account in `foundry-harness/.azure`.
 
+Studio's configured-model reads resolve the Dataverse organization in this order: explicit `DATAVERSE_URL`, then
+`STUDIO_ENVIRONMENT_ID` using its Business Application Platform metadata's linked Dataverse URL, then the PAC profile's
+active environment only if neither setting is present. A configured ID uses Azure CLI authentication, so reads do not
+depend on PAC having an active environment or access through its current profile. The optional
+`DATAVERSE_URL=https://<your-org>.crm.dynamics.com` bypasses that metadata lookup; it must point to the same environment as
+`STUDIO_ENVIRONMENT_ID`, which the model catalog still requires.
+
+Sign in to PAC with an account authorized for the intended environment when changing a cloud model.
+Azure CLI also needs access to that environment's Dataverse and catalog APIs. Clone and publish commands explicitly target
+the resolved organization; push uses the temporary clone's sync metadata. The app does not run `pac env select` or change
+the active auth profile. Missing or invalid settings and authentication/access failures remain explicit errors, not a
+reason to try an unrelated environment. After correcting `.env`, restart the server and use **Refresh models**.
+
 The server refreshes the relevant catalog before every change and rejects unknown identifiers before saving or publishing.
 There is no arbitrary-identifier input: Studio can accept invalid IDs and silently fall back, so accepting any typed string
 is unsafe. External providers can still require administrator consent or provider terms; the catalog is not proof of consent.
