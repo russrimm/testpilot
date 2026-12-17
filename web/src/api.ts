@@ -56,6 +56,10 @@ export interface ChatMessage {
   error?: string;
   /** Time, steps and labeled cost for this reply. */
   stats?: TurnStats;
+  submission?: import("./exports").SubmissionSnapshot;
+  run?: import("../../server/runMetadata").RunMetadata;
+  /** True only after a terminal done marker; absent on legacy or partial messages. */
+  completionObserved?: boolean;
 }
 
 export type StreamEvent =

@@ -21,6 +21,17 @@ environments, deploy, or send agent prompts. "Authenticated" means the SDK repor
 permissions. Studio's cached account and Foundry's configured endpoint remain unverified. Successful catalog reads
 do not prove chat access, and failed model reads do not necessarily rule it out. Every gallery card stays inspectable.
 
+**Keep a local result:** use **Copy answer** for an assistant reply, **Export conversation Markdown** for the current
+chat, or Compare's **Export comparison Markdown / JSON**. Exports retain the exact submitted prompt even after fields
+are edited, selected agent/deployments, known client submission and server run timestamps, configured model snapshots
+separate from service-reported models, available statistics/tool trace, labeled cost bases, and source-check limitations.
+Partial/error outputs are explicitly labeled; absent costs, timestamps, or model evidence remain unknown rather than
+implying success, measured billing, or model confirmation. Legacy messages may lack snapshots.
+Downloads are local files, not public links or server storage, and include prompts, answers, errors, and available tool
+arguments/results that may contain sensitive data. Review before sharing. Copy uses the current answer text, including
+partial text. Clipboard/download initiation failures appear beside the controls; check browser downloads to confirm
+saving. This does not add persistent history: reload or New chat still clears the in-memory conversation.
+
 [Quick start](#run) · [Screenshots](#screenshots) · [Contributing](CONTRIBUTING.md) · [Live-data proof](docs/proof.md)
 
 ## Screenshots

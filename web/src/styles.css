@@ -17,6 +17,11 @@
 body { margin: 0; background: var(--bg); color: var(--text); }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
+.export-area { margin: 10px 0; }
+.export-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.8rem; }
+.export-controls button { background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; }
+.export-controls button:disabled { opacity: 0.5; cursor: not-allowed; }
+.export-controls button:hover:not(:disabled) { border-color: var(--accent); }
 select { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; }
 select option { background: var(--panel-2); color: var(--text); }
 

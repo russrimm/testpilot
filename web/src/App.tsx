@@ -8,6 +8,8 @@ import { Monitor } from "./Monitor";
 import { Help } from "./Help";
 import { ModelLine, ModelPanel, modelOf, useLiveModels, type ModelInfo } from "./Models";
 import { Readiness, READINESS_LABEL, useReadiness } from "./Readiness";
+import { conversationMarkdown, snapshotSubmission } from "./exports";
+import { CopyAnswer, ExportControls } from "./ExportControls";
 
 const VERTICAL_LABEL: Record<Vertical, string> = { "cross-industry": "Cross-industry", "oil-gas": "Oil & Gas", energy: "Energy & Utilities" };
 const HEALTH_DOT: Record<string, string> = { healthy: "●", degraded: "▲", critical: "■", idle: "○" };
@@ -63,20 +65,23 @@ export function App() {
   const patchLast = (key: string, fn: (m: ChatMessage) => ChatMessage) =>
     patch(key, (c) => ({ ...c, messages: c.messages.map((m, i) => (i === c.messages.length - 1 ? fn(m) : m)) }));
 
-  const sendMessage = async (key: string, agentId: string, runtime: Runtime, text: string) => {
+  const sendMessage = async (key: string, agent: AgentInfo, runtime: Runtime, text: string) => {
     const cur = chatsRef.current[key];
     if (!text.trim() || cur?.busy) return;
-    const defaultModel = modelOf(live.models, agentId, runtime)?.current ?? "";
-    patch(key, (c) => ({ ...c, model: c.messages.length ? c.model : defaultModel, draft: "", busy: true, messages: [...c.messages, { role: "user", text, tools: [] }, { role: "assistant", text: "", tools: [] }] }));
+    const defaultModel = modelOf(live.models, agent.id, runtime)?.current ?? "";
+    const submission = snapshotSubmission(agent, agent.deployments.filter((d) => d.runtime === runtime), text);
+    patch(key, (c) => ({ ...c, model: c.messages.length ? c.model : defaultModel, draft: "", busy: true, messages: [...c.messages, { role: "user", text, tools: [] }, { role: "assistant", text: "", tools: [], submission }] }));
     const chat = chatsRef.current[key];
     const ac = new AbortController();
     aborts.current.set(key, ac);
     // After "New chat" replaces the conversation, a late event from the old stream must not touch the new one.
     const isCurrent = () => chatsRef.current[key]?.conversationId === chat.conversationId;
     try {
-      for await (const ev of streamChat({ conversationId: chat.conversationId, agentId, message: text, model: chat.model, runtime }, ac.signal)) {
+      for await (const ev of streamChat({ conversationId: chat.conversationId, agentId: agent.id, message: text, model: chat.model, runtime }, ac.signal)) {
         if (!isCurrent()) break;
-        if (ev.type === "delta") patchLast(key, (m) => ({ ...m, text: m.text + ev.text }));
+        if (ev.type === "run_started") patchLast(key, (m) => ({ ...m, run: ev.run }));
+        else if (ev.type === "done") patchLast(key, (m) => ({ ...m, completionObserved: true }));
+        else if (ev.type === "delta") patchLast(key, (m) => ({ ...m, text: m.text + ev.text }));
         else if (ev.type === "tool_start") patchLast(key, (m) => ({ ...m, tools: [...m.tools, { id: ev.id, name: ev.name, args: ev.args, status: "running" }] }));
         else if (ev.type === "tool_end") patchLast(key, (m) => ({ ...m, tools: m.tools.map((t) => (t.id === ev.id ? { ...t, status: ev.success ? "ok" : "error", result: ev.result } : t)) }));
         else if (ev.type === "error") patchLast(key, (m) => ({ ...m, error: ev.message }));
@@ -227,7 +232,7 @@ export function App() {
               modelInfo={selectedModel}
               onModelChanged={() => void live.refresh(true)}
               studioReady={studio.signedIn}
-              onSend={(text) => void sendMessage(selected.key, selected.agent.id, runtime, text)}
+              onSend={(text) => void sendMessage(selected.key, selected.agent, runtime, text)}
               onDraft={(text) => patch(selected.key, (c) => ({ ...c, draft: text }))}
               onStop={() => aborts.current.get(selected.key)?.abort()}
               onNew={() => newChat(selected.key)}
@@ -283,6 +288,7 @@ function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, on
         </div>
         {modelInfo && <ModelPanel info={modelInfo} onChanged={onModelChanged} />}
         {runtime === "sdk" && messages.length > 0 && <p className="model-note muted small">This chat uses {chat.model || "Copilot default"}. Start a new chat to use a changed agent default.</p>}
+        <ExportControls kind="conversation" disabled={!messages.length} markdown={() => conversationMarkdown(messages, busy)} />
       </div>
       <div className="messages">
         {studioUnavailable
@@ -311,6 +317,7 @@ function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, on
             {m.role === "assistant" && busy && i === messages.length - 1 && !m.text && m.tools.every((t) => t.status !== "running") && <span className="thinking">thinking…</span>}
             {m.error && <div className="error">⚠ {m.error}</div>}
             {m.stats && <StatsLine stats={m.stats} />}
+            {m.role === "assistant" && <CopyAnswer text={m.text} partial={!m.completionObserved || !!m.error} />}
           </div>
         ))}
         <div ref={endRef} />
