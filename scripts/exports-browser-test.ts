@@ -49,6 +49,7 @@ try {
       const events = deployments.flatMap((d) => [
         { runtime: d.runtime, event: { type: "run_started", run: { ...run, runtime: d.runtime, target: d.ref } } },
         { runtime: d.runtime, event: { type: "delta", text: "Partial fixture answer" } },
+        ...(partial ? [] : [{ runtime: d.runtime, event: { type: "done" } }]),
         ...(partial ? [{ runtime: d.runtime, event: { type: "error", message: "Fixture interruption" } }] : [{
           runtime: d.runtime, result: { answer: "Completed fixture answer", stats: {
             runtime: d.runtime, totalMs: 100, firstTokenMs: null, steps: 0, toolNames: [], tokens: null,
@@ -108,7 +109,7 @@ try {
   await page.getByRole("button", { name: "Export comparison Markdown" }).click();
   const md = await contents(await mdDownload);
   assert.match(md, /Partial fixture answer/);
-  assert.match(md, /Status: error/);
+  assert.match(md, /Status: failed/);
   assert.match(md, /Edited after run/);
   await page.waitForFunction(() => !!document.documentElement.dataset.lastCreatedUrl && document.documentElement.dataset.lastCreatedUrl === document.documentElement.dataset.lastRevokedUrl);
   assert.equal(await page.locator("a[download]").count(), 0, "temporary download anchors are removed");

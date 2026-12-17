@@ -18,6 +18,8 @@ export function snapshotSubmission(agent: AgentInfo, deployments: Deployment[], 
 }
 
 export interface ExportResult {
+  outcome?: import("./recovery").Outcome;
+  attempt?: { number: number; submittedAt: string; retryOf?: string };
   text: string;
   tools: ToolCall[];
   completed: boolean;
@@ -31,6 +33,7 @@ export interface ComparisonExport {
   submission: SubmissionSnapshot;
   columns: Partial<Record<Runtime, ExportResult>>;
   running?: boolean;
+  completionObserved?: boolean;
 }
 
 const UNKNOWN_COST = { usd: null, basis: "unknown", units: "not reported", detail: "No cost statistics available." } as const;
@@ -48,7 +51,8 @@ function resultRecord(result: ExportResult, running = false) {
   const s = result.stats;
   const cost = s?.cost ? { usd: s.cost.usd, basis: s.cost.basis, units: s.cost.units, detail: s.cost.detail } : { ...UNKNOWN_COST };
   return {
-    status: result.error ? "error" : result.completed ? "complete" : running ? "in-progress" : "incomplete",
+    status: result.outcome ?? (result.error ? "error" : result.completed ? "complete" : running ? "in-progress" : "incomplete"),
+    attempt: result.attempt ? { number: result.attempt.number, submittedAt: result.attempt.submittedAt, retryOf: result.attempt.retryOf ?? null } : null,
     answer: result.text, error: result.error ?? null,
     run: runRecord(result.run ?? s?.run),
     reportedModel: s?.model ?? null,
@@ -85,7 +89,8 @@ const jsonFence = (value: unknown) => fence(JSON.stringify(value, null, 2), "jso
 function resultMarkdown(result: ExportResult, running = false) {
   const r = resultRecord(result, running);
   return [
-    `Status: ${r.status}${r.status !== "complete" ? " (output may be partial; success is not confirmed)" : ""}`,
+    `Status: ${r.status}${r.status !== "complete" && r.status !== "completed" ? " (output may be partial; success is not confirmed)" : ""}`,
+    `Attempt (client timestamps; retries are not simultaneous benchmarks): ${jsonFence(r.attempt)}`,
     r.run ? `Server run start (server timestamp): ${jsonFence(r.run)}` : "Server run start: unknown\n\nConfigured model: unknown (not service-confirmed)",
     `Reported model: ${r.reportedModel ? fence(r.reportedModel) : "unknown (not returned by the service)"}`,
     `Cost: ${usdText(r.cost.usd)} (${BASIS_LABEL[r.cost.basis]})\n\n${BASIS_HELP[r.cost.basis]}\n\n${jsonFence(r.cost)}`,
@@ -100,6 +105,7 @@ export function comparisonJson(input: ComparisonExport): string {
   return JSON.stringify({
     format: "testpilot-comparison", version: 1, disclosure: EXPORT_DISCLOSURE, limitations: LIMITATIONS,
     submission: submissionRecord(input.submission),
+    completionObserved: input.completionObserved ?? null,
     results: input.submission.deployments.map((d) => ({
       runtime: d.runtime, ...resultRecord(input.columns[d.runtime] ?? { text: "", tools: [], completed: false }, input.running),
       verdict: verdictRecord(input.columns[d.runtime]?.verdict),
@@ -110,6 +116,7 @@ export function comparisonJson(input: ComparisonExport): string {
 export function comparisonMarkdown(input: ComparisonExport): string {
   return [
     "# TestPilot comparison", EXPORT_DISCLOSURE, LIMITATIONS,
+    `Latest comparison stream completion marker: ${input.completionObserved === undefined ? "unknown (legacy record)" : input.completionObserved ? "observed" : "not observed; comparison may be incomplete"}. Completed individual platforms retain their own outcomes. Retries are separate attempts, not a simultaneous benchmark.`,
     "## Submitted request",
     `Client submission (client timestamp): ${fence(input.submission.submittedAt)}`,
     jsonFence(submissionRecord(input.submission)),

@@ -2,7 +2,6 @@ import type { TurnStats } from "../../server/cost";
 export type Vertical = "cross-industry" | "oil-gas" | "energy";
 
 export type Runtime = "sdk" | "studio" | "studio-gh" | "foundry";
-
 /** The tag shown for each way an agent can be deployed. Keep in sync with server/deployments.ts. */
 export const RUNTIME_LABEL: Record<Runtime, string> = {
   sdk: "Copilot SDK Agent",
@@ -45,11 +44,13 @@ export interface ToolCall {
   id: string;
   name: string;
   args: unknown;
-  status: "running" | "ok" | "error";
+  status: "running" | "ok" | "error" | "interrupted";
   result?: string;
 }
 
 export interface ChatMessage {
+  outcome?: import("./recovery").Outcome;
+  attempt?: { number: number; submittedAt: string; retryOf?: string };
   role: "user" | "assistant";
   text: string;
   tools: ToolCall[];
@@ -98,18 +99,28 @@ export async function* sseJson<T>(url: string, body: object, signal: AbortSignal
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   if (!res.ok || !res.body) throw new Error(`Request failed (${res.status})`);
   const reader = res.body.getReader();
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal.addEventListener("abort", cancel, { once: true });
   const decoder = new TextDecoder();
   let buf = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buf += decoder.decode(value, { stream: true });
-    let idx: number;
-    while ((idx = buf.indexOf("\n\n")) >= 0) {
-      const chunk = buf.slice(0, idx);
-      buf = buf.slice(idx + 2);
-      if (chunk.startsWith("data: ")) yield JSON.parse(chunk.slice(6)) as T;
+  try {
+    for (;;) {
+      if (signal.aborted) break;
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let idx: number;
+      while ((idx = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, idx);
+        buf = buf.slice(idx + 2);
+        if (signal.aborted) return;
+        if (chunk.startsWith("data: ")) yield JSON.parse(chunk.slice(6)) as T;
+      }
     }
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
 }
 

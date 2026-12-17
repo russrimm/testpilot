@@ -12,6 +12,7 @@ import { conversationMarkdown, snapshotSubmission } from "./exports";
 import { CopyAnswer, ExportControls } from "./ExportControls";
 import { ChatHistory, type HistoryChat } from "./history";
 import { HistoryControls, ConversationControls } from "./HistoryControls";
+import { applyEvent, settleTurn } from "./recovery";
 
 const VERTICAL_LABEL: Record<Vertical, string> = { "cross-industry": "Cross-industry", "oil-gas": "Oil & Gas", energy: "Energy & Utilities" };
 const HEALTH_DOT: Record<string, string> = { healthy: "●", degraded: "▲", critical: "■", idle: "○" };
@@ -71,32 +72,33 @@ export function App() {
   const patchLast = (key: string, fn: (m: ChatMessage) => ChatMessage) =>
     patch(key, (c) => ({ ...c, messages: c.messages.map((m, i) => (i === c.messages.length - 1 ? fn(m) : m)) }));
 
-  const sendMessage = async (key: string, agent: AgentInfo, runtime: Runtime, text: string) => {
+  const sendMessage = async (key: string, agent: AgentInfo, runtime: Runtime, text: string, previous?: ChatMessage) => {
     const cur = chatHistory.chats.get(key);
-    if (!text.trim() || !cur || cur.busy || cur.readOnly) return;
+    if (!text.trim() || !cur || cur.busy || cur.readOnly || cur.interrupted) return;
     const defaultModel = modelOf(live.models, agent.id, runtime)?.current ?? "";
     const submission = snapshotSubmission(agent, agent.deployments.filter((d) => d.runtime === runtime), text);
-    patch(key, (c) => ({ ...c, model: c.messages.length ? c.model : defaultModel, draft: "", busy: true, messages: [...c.messages, { role: "user", text, tools: [] }, { role: "assistant", text: "", tools: [], submission }] }));
+    const attempt = { number: previous ? (previous.attempt?.number ?? 1) + 1 : 1, submittedAt: submission.submittedAt, retryOf: previous?.submission?.submittedAt };
+    patch(key, (c) => ({ ...c, model: c.messages.length ? c.model : defaultModel, draft: "", busy: true, messages: [...c.messages, { role: "user", text, tools: [] }, { role: "assistant", text: "", tools: [], submission, outcome: "running", attempt }] }));
     const chat = chatHistory.chats.get(key)!;
     chatHistory.flush();
     const ac = new AbortController();
     aborts.current.set(key, ac);
     const isCurrent = () => chatHistory.chats.get(key)?.conversationId === chat.conversationId && aborts.current.get(key) === ac;
+    let transportError: string | undefined;
     try {
       for await (const ev of streamChat({ conversationId: chat.conversationId, agentId: agent.id, message: text, model: chat.model, runtime }, ac.signal)) {
         if (!isCurrent()) break;
-        if (ev.type === "run_started") patchLast(key, (m) => ({ ...m, run: ev.run }));
-        else if (ev.type === "done") patchLast(key, (m) => ({ ...m, completionObserved: true }));
-        else if (ev.type === "delta") patchLast(key, (m) => ({ ...m, text: m.text + ev.text }));
-        else if (ev.type === "tool_start") patchLast(key, (m) => ({ ...m, tools: [...m.tools, { id: ev.id, name: ev.name, args: ev.args, status: "running" }] }));
-        else if (ev.type === "tool_end") patchLast(key, (m) => ({ ...m, tools: m.tools.map((t) => (t.id === ev.id ? { ...t, status: ev.success ? "ok" : "error", result: ev.result } : t)) }));
-        else if (ev.type === "error") patchLast(key, (m) => ({ ...m, error: ev.message }));
-        else if (ev.type === "stats") patchLast(key, (m) => ({ ...m, stats: ev.stats }));
+        if (ac.signal.aborted) break;
+        patchLast(key, (m) => applyEvent(m, ev));
       }
     } catch (e) {
-      if (!ac.signal.aborted && isCurrent()) patchLast(key, (m) => ({ ...m, error: (e as Error).message }));
+      if (!ac.signal.aborted) transportError = (e as Error).message;
     } finally {
-      if (isCurrent()) patch(key, (c) => ({ ...c, busy: false }));
+      if (isCurrent()) patch(key, (c) => {
+        const messages = c.messages.map((m, i) => i === c.messages.length - 1 ? settleTurn(m, ac.signal.aborted, transportError) : m);
+        const uncertain = messages.at(-1)?.outcome !== "completed";
+        return { ...c, messages, busy: false, interrupted: uncertain, conversationId: uncertain ? undefined : c.conversationId };
+      });
       if (aborts.current.get(key) === ac) aborts.current.delete(key);
       chatHistory.flush();
       changed();
@@ -265,7 +267,13 @@ export function App() {
               onDraft={(text) => patch(activeChat.id, (c) => ({ ...c, draft: text }))}
               onStop={() => aborts.current.get(activeChat.id)?.abort()}
               onNew={() => newChat(selected.key, selected.agent, runtime)}
-              onReuse={() => newChat(selected.key, selected.agent, runtime, [...activeChat.messages].reverse().find((m) => m.role === "user")?.text ?? activeChat.draft)}
+              onReuse={(text) => newChat(selected.key, selected.agent, runtime, text ?? [...activeChat.messages].reverse().find((m) => m.role === "user")?.text ?? activeChat.draft)}
+              onRetry={(message) => {
+                const fresh = chatHistory.create(selected.agent.id, selected.agent.name, runtime);
+                selectedChats.current.set(selected.key, fresh.id);
+                changed();
+                void sendMessage(fresh.id, selected.agent, runtime, message.submission!.prompt, message);
+              }}
               onSetup={() => setView("setup")}
             />
             </>
@@ -278,7 +286,7 @@ export function App() {
   );
 }
 
-function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, onSend, onDraft, onStop, onNew, onReuse, onSetup }: {
+function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, onSend, onDraft, onStop, onNew, onReuse, onRetry, onSetup }: {
   agent: AgentInfo;
   runtime: Runtime;
   chat: HistoryChat;
@@ -289,11 +297,14 @@ function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, on
   onDraft: (text: string) => void;
   onStop: () => void;
   onNew: () => void;
-  onReuse: () => void;
+  onReuse: (text?: string) => void;
+  onRetry: (message: ChatMessage) => void;
   onSetup: () => void;
 }) {
   const { messages, busy, draft: input } = chat;
   const endRef = useRef<HTMLDivElement>(null);
+  const [retry, setRetry] = useState<ChatMessage>();
+  const retrying = useRef(false);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -324,7 +335,7 @@ function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, on
       </div>
       <div className="messages">
         {chat.readOnly && <div className="notice">Read-only transcript. Context was not restored; no remote conversation is resumed or prompts replayed. {chat.interrupted && "This chat was in flight when saved; its output is interrupted and may be partial."}
-          <button type="button" onClick={onReuse}>Reuse last prompt in new chat</button>
+          <button type="button" onClick={() => onReuse()}>Reuse last prompt in new chat</button>
           {chat.draft && <p>Saved draft: {chat.draft}</p>}
         </div>}
         {studioUnavailable
@@ -342,7 +353,7 @@ function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, on
               <div className="trace">
                 {m.tools.map((t) => (
                   <details key={t.id} className={t.status}>
-                    <summary>{t.status === "running" ? chat.readOnly ? "Interrupted / unfinished" : "⏳" : t.status === "ok" ? "✅" : "❌"} <code>{t.name}</code></summary>
+                    <summary>{t.status === "interrupted" || (t.status === "running" && chat.readOnly) ? "Interrupted / remote outcome unknown" : t.status === "running" ? "⏳" : t.status === "ok" ? "✅" : "❌"} <code>{t.name}</code></summary>
                     <pre>{JSON.stringify(t.args, null, 2)}</pre>
                     {t.result !== undefined && <pre className="result">{t.result.length > 2000 ? t.result.slice(0, 2000) + "…" : t.result}</pre>}
                   </details>
@@ -352,13 +363,31 @@ function Chat({ agent, runtime, chat, modelInfo, onModelChanged, studioReady, on
             {m.role === "assistant" ? <Markdown text={m.text} /> : <p>{m.text}</p>}
             {m.role === "assistant" && busy && i === messages.length - 1 && !m.text && m.tools.every((t) => t.status !== "running") && <span className="thinking">thinking…</span>}
             {m.error && <div className="error">⚠ {m.error}</div>}
+            {m.role === "assistant" && <p className="small" role="status">Outcome: {m.outcome ?? (m.error ? "failed" : m.completionObserved ? "completed" : "unknown")}</p>}
+            {m.attempt && <p className="small">Attempt {m.attempt.number} · {m.attempt.submittedAt}{m.attempt.retryOf && <> · Fresh-context retry of {m.attempt.retryOf}</>}</p>}
+            {m.role === "user" && <button type="button" onClick={() => onReuse(m.text)}>Edit / reuse prompt</button>}
+            {m.role === "assistant" && ["failed", "interrupted", "stopped"].includes(m.outcome ?? "") && m.submission && !busy &&
+              <button type="button" onClick={() => { retrying.current = false; setRetry(m); }}>Retry in fresh context</button>}
             {m.stats && <StatsLine stats={m.stats} />}
-            {m.role === "assistant" && <CopyAnswer text={m.text} partial={!m.completionObserved || !!m.error} />}
+            {m.role === "assistant" && <CopyAnswer text={m.text} partial={m.outcome ? m.outcome !== "completed" : !m.completionObserved || !!m.error} />}
           </div>
         ))}
         <div ref={endRef} />
       </div>
-      {!chat.readOnly && <form onSubmit={(e) => { e.preventDefault(); send(input); }}>
+      {retry !== undefined && <div role="dialog" aria-label="Confirm chat retry" className="notice">
+        This sends the exact original prompt as a new paid request in a fresh chat, without previous context. Remote work and billing may have continued; this can duplicate work. The original transcript is kept. Current model configuration will be captured for this new attempt.
+        <pre>{retry.submission!.prompt}</pre>
+        <button type="button" onClick={() => {
+          if (retrying.current) return;
+          retrying.current = true;
+          onRetry(retry);
+          setRetry(undefined);
+        }}>Confirm paid retry</button>
+        <button type="button" onClick={() => setRetry(undefined)}>Cancel retry</button>
+      </div>}
+      {chat.interrupted && !chat.readOnly && <div className="notice">Remote outcome is uncertain. This conversation cannot be continued; reuse a prompt or confirm a fresh-context retry.</div>}
+      <p className="muted small">Stop ends local waiting only; it does not guarantee remote cancellation or stop billing. No automatic retry or replay.</p>
+      {!chat.readOnly && !chat.interrupted && <form onSubmit={(e) => { e.preventDefault(); send(input); }}>
         <input aria-label="Message" value={input} onChange={(e) => onDraft(e.target.value)} placeholder={`Message ${agent.name}…`} disabled={busy || blocked} />
         {busy ? <button type="button" onClick={onStop}>Stop</button> : <button type="submit" disabled={!input.trim()}>Send</button>}
       </form>}

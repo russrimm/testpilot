@@ -5,7 +5,7 @@ import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
 import { agents, getAgent } from "./agents.js";
 import { BuilderService, registerBuilderRoutes } from "./builder.js";
-import { compareQuestion, compareQuestions, hasCheck, isCheckedComparePrompt, verdictFor } from "./compare.js";
+import { compareQuestion, compareQuestions, hasCheck } from "./compare.js";
 import { costFor, type TurnStats } from "./cost.js";
 import { RUNTIME_LABEL, deploymentsFor, type RuntimeKind } from "./deployments.js";
 import { FoundryRuntime, projectEndpoint } from "./foundry.js";
@@ -17,6 +17,7 @@ import { Telemetry } from "./telemetry.js";
 import { readModels, setModel, type ModelInfo } from "./models.js";
 import { registerReadinessRoutes } from "./readiness.js";
 import { snapshotRun } from "./runMetadata.js";
+import { registerComparisonRun } from "./comparisonRoute.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const app = Fastify({ logger: { level: "info" } });
@@ -112,9 +113,13 @@ async function execute(kind: RuntimeKind, agentId: string, conversationId: strin
   out({ type: "run_started", run });
   const rec = telemetry.begin({ agentId, runtime: kind, model: kind === "sdk" ? model || undefined : undefined, conversationId });
   let answer = "";
+  let terminalError: string | undefined;
+  let completionObserved = false;
   const emit = (e: StreamEvent) => {
     rec.observe(e);
     if (e.type === "delta") answer += e.text;
+    if (e.type === "error") terminalError = e.message;
+    if (e.type === "done") completionObserved = true;
     out(e);
   };
 
@@ -135,6 +140,7 @@ async function execute(kind: RuntimeKind, agentId: string, conversationId: strin
     thrown = (e as Error).message;
     emit({ type: "error", message: thrown });
   }
+  const error = thrown ?? terminalError ?? (!completionObserved && !signal.aborted ? "Runtime ended without a completion marker; remote outcome unknown." : undefined);
   const snap = rec.snapshot();
   const u = snap.usage;
   const stats: TurnStats = {
@@ -149,8 +155,8 @@ async function execute(kind: RuntimeKind, agentId: string, conversationId: strin
     run,
   };
   out({ type: "stats", stats });
-  rec.finish(signal.aborted, thrown);
-  return { stats, answer, error: thrown };
+  rec.finish(signal.aborted, error);
+  return { stats, answer, error };
 }
 
 const sse = (res: import("node:http").ServerResponse) => {
@@ -182,44 +188,18 @@ app.get<{ Querystring: { agentId?: string } }>("/api/compare/case", async (req, 
   return { agentId: agent.id, question: compareQuestion(agent), questions: compareQuestions(agent), checked: hasCheck(agent.id), deployments: deploymentsFor(agent) };
 });
 
-/**
- * Asks every deployment of one agent the same complete prompt at the same time and streams each one's events tagged with
- * its runtime, then a result per runtime with the stats, labeled cost and an original-question accuracy verdict.
- */
-app.post<{ Body: { agentId: string; prompt?: string } }>("/api/compare/run", async (req, reply) => {
-  const agent = getAgent(req.body?.agentId ?? "");
-  if (!agent) return reply.code(404).send({ error: "Unknown agent" });
-  const prompt = req.body.prompt?.trim() || compareQuestion(agent);
-  const res = reply.raw;
-  const ac = new AbortController();
-  res.on("close", () => ac.abort());
-  // Configuration reads are nonbillable and advisory; a failed read must not block chat.
-  let modelInfos: ModelInfo[] = [];
-  try {
+registerComparisonRun(app, {
+  models: async (agentId, runtimes) => {
     let sdkError: string | undefined;
-    const sdk = await manager.listModels().catch((e: Error) => { sdkError = e.message; return []; });
-    modelInfos = await readModels(sdk, !!sdkError, sdkError);
-  } catch {
-    req.log.warn("Comparison model configuration read failed; model snapshots will be unknown.");
-  }
-  if (ac.signal.aborted) return;
-
-  reply.hijack();
-  const write = sse(res);
-  await Promise.all(
-    deploymentsFor(agent).map(async (d) => {
-      const convId = `compare-${crypto.randomUUID()}`;
-      const out = await execute(d.runtime, agent.id, convId, prompt, undefined, (event) => write({ runtime: d.runtime, event }), ac.signal, modelInfos.find((m) => m.agentId === agent.id && m.runtime === d.runtime));
-      const verdict = out.error ? ({ status: "unchecked", note: `No answer to check: ${out.error}`, truth: "" } as const) : isCheckedComparePrompt(agent, prompt) ? await verdictFor(agent.id, out.answer) : ({ status: "unchecked", note: "Custom question: no independent check.", truth: "" } as const);
-      write({ runtime: d.runtime, result: { stats: out.stats, verdict, answer: out.answer, error: out.error } });
-      // Compare turns are one-shot; release their sessions.
-      studio.reset(convId);
-      foundry.reset(convId);
-      await manager.reset(convId).catch(() => {});
-    }),
-  );
-  write({ done: true });
-  res.end();
+    const sdk = runtimes.includes("sdk") ? await manager.listModels().catch((e: Error) => { sdkError = e.message; return []; }) : [];
+    return readModels(sdk, !!sdkError, sdkError, { agentId, runtimes });
+  },
+  execute: (runtime, agentId, conversationId, prompt, emit, signal, model) => execute(runtime, agentId, conversationId, prompt, undefined, emit, signal, model),
+  release: async (runtime, conversationId) => {
+    if (runtime === "studio" || runtime === "studio-gh") studio.reset(conversationId);
+    else if (runtime === "foundry") foundry.reset(conversationId);
+    else await manager.reset(conversationId);
+  },
 });
 
 app.post<{ Body: { conversationId: string } }>("/api/reset", async (req) => {

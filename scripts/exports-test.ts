@@ -78,5 +78,19 @@ assert.ok(!statsJson.includes("SECRET"));
 withStats.columns.sdk!.stats!.cost = { usd: 0.02, basis: "estimated", units: "2 credits", detail: "Not a bill" };
 assert.match(comparisonMarkdown(withStats), /\$0.020 \(Estimated\)/);
 assert.equal(JSON.parse(comparisonJson(withStats)).results[0].cost.basis, "estimated");
+const recovered: ComparisonExport = {
+  submission, completionObserved: false,
+  columns: { sdk: { text: "Retried partial", tools: [{ id: "pending", name: "lookup", args: {}, status: "interrupted" }],
+    completed: false, outcome: "stopped", attempt: { number: 2, submittedAt: "2026-12-17T22:00:00Z", retryOf: "2026-12-17T20:00:00Z" } } },
+};
+const recoveredJson = JSON.parse(comparisonJson(recovered));
+assert.equal(recoveredJson.completionObserved, false);
+assert.equal(recoveredJson.results[0].status, "stopped");
+assert.equal(recoveredJson.results[0].attempt.number, 2);
+assert.equal(recoveredJson.results[0].attempt.submittedAt, "2026-12-17T22:00:00Z");
+assert.equal(recoveredJson.results[0].run, null, "failed retry without run_started has no prior snapshot");
+assert.equal(recoveredJson.results[0].tools[0].status, "interrupted");
+assert.match(comparisonMarkdown(recovered), /not observed; comparison may be incomplete/);
+assert.equal(JSON.parse(comparisonJson(input)).completionObserved, null, "legacy outer marker remains unknown");
 assert.ok(conversationMarkdown([{ role: "user", text: "tick` ".repeat(150_000), tools: [] }]).includes("tick` tick`"), "large visible content does not overflow fence calculation");
 console.log("PASS export serializers: immutable submission; unknown costs; partial/error and legacy metadata; fenced data; allowlisted run metadata.");

@@ -222,15 +222,16 @@ export const invalidateModels = () => {
 };
 
 /** Reads the configured model of every deployment from its platform. Cached for a minute. */
-export async function readModels(sdkModels: { id: string; name: string }[], force = false, sdkError?: string): Promise<ModelInfo[]> {
-  if (!force && cache && Date.now() - cache.at < 60_000) return cache.value;
+export async function readModels(sdkModels: { id: string; name: string }[], force = false, sdkError?: string, selection?: { agentId: string; runtimes: RuntimeKind[] }): Promise<ModelInfo[]> {
+  const wanted = (runtime: RuntimeKind) => !selection || selection.runtimes.includes(runtime);
+  if (!force && cache && Date.now() - cache.at < 60_000) return cache.value.filter((m) => !selection || (m.agentId === selection.agentId && wanted(m.runtime)));
   const failures: Record<string, string> = {};
 
   const [stdRows, ghRows, foundryModels, studioModels] = await Promise.all([
-    dv<{ value: { schemaname: string; data: string }[] }>("botcomponents?$select=schemaname,data&$filter=startswith(schemaname,'new_Bropilot') and endswith(schemaname,'.gpt.default')").catch((e: Error) => ((failures.studio = e.message), { value: [] })),
-    dv<{ value: { schemaname: string; configuration: string }[] }>("bots?$select=schemaname,configuration&$filter=startswith(schemaname,'new_BropilotGH')").catch((e: Error) => ((failures["studio-gh"] = e.message), { value: [] })),
-    foundryCatalog().catch((e: Error) => ((failures.foundryOptions = e.message), [] as ModelOption[])),
-    studioCatalogs().catch((e: Error) => ((failures.studioOptions = e.message), { studio: [] as ModelOption[], "studio-gh": [] as ModelOption[] })),
+    wanted("studio") ? dv<{ value: { schemaname: string; data: string }[] }>("botcomponents?$select=schemaname,data&$filter=startswith(schemaname,'new_Bropilot') and endswith(schemaname,'.gpt.default')").catch((e: Error) => ((failures.studio = e.message), { value: [] })) : { value: [] },
+    wanted("studio-gh") ? dv<{ value: { schemaname: string; configuration: string }[] }>("bots?$select=schemaname,configuration&$filter=startswith(schemaname,'new_BropilotGH')").catch((e: Error) => ((failures["studio-gh"] = e.message), { value: [] })) : { value: [] },
+    wanted("foundry") ? foundryCatalog().catch((e: Error) => ((failures.foundryOptions = e.message), [] as ModelOption[])) : [],
+    wanted("studio") || wanted("studio-gh") ? studioCatalogs().catch((e: Error) => ((failures.studioOptions = e.message), { studio: [] as ModelOption[], "studio-gh": [] as ModelOption[] })) : { studio: [], "studio-gh": [] },
   ]);
   const config = readConfig();
   const std = new Map(stdRows.value.map((r) => [r.schemaname.replace(/\.gpt\.default$/, ""), readHint(String(r.data))]));
@@ -239,7 +240,9 @@ export async function readModels(sdkModels: { id: string; name: string }[], forc
   const infos: ModelInfo[] = [];
   const foundryReads: Promise<void>[] = [];
   for (const agent of agents) {
+    if (selection && agent.id !== selection.agentId) continue;
     for (const d of deploymentsFor(agent)) {
+      if (!wanted(d.runtime)) continue;
       const base = { agentId: agent.id, runtime: d.runtime, ref: d.ref };
       if (d.runtime === "sdk") {
         const current = config.sdk?.[agent.id] || null;
@@ -281,7 +284,7 @@ export async function readModels(sdkModels: { id: string; name: string }[], forc
   }
 
   // A read that hit an error is not cached, so the next request retries instead of repeating the failure.
-  if (!infos.some((i) => i.error || i.optionsError)) cache = { at: Date.now(), value: infos };
+  if (!selection && !infos.some((i) => i.error || i.optionsError)) cache = { at: Date.now(), value: infos };
   return infos;
 }
 

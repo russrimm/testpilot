@@ -52,6 +52,26 @@ deletion or keeping existing readable transcripts; no more chat content is saved
 requires retry before assuming browser data is gone. Deleting an active chat stops it locally, not guaranteed remote
 work or billing cancellation.
 
+**Outcomes and deliberate recovery:** Each new assistant turn is labeled **completed**, **stopped**,
+**interrupted**, or **failed**. A closed connection without a completion marker is not success, and a terminal
+error remains failed even if a completion marker follows. Partial text and tool output are retained; unfinished
+tools are labeled interrupted / remote outcome unknown, not falsely reported as remote failures.
+**Edit / reuse prompt** fills an editable draft in a new chat without sending. **Retry in fresh context** first
+asks for confirmation, then sends the exact original prompt as a new potentially paid request without earlier
+conversation context. The original transcript remains. Chats with uncertain outcomes cannot be continued in the
+same remote context. There is no automatic retry, reconnect, replay, resumability, or exactly-once guarantee.
+Stop ends local waiting only: remote work and billing may continue, and retrying can duplicate both.
+
+In Compare, select unsuccessful platforms and use **Retry selected platforms**, then confirm the paid attempt.
+Retries use the original submitted agent and exact prompt, never later form edits. Successful columns keep their
+answers, model snapshots, verdicts, and timestamps; retried columns clear earlier evidence and capture a new
+attempt number, timestamp, and model snapshot when available. Mixed attempts are explicitly not a simultaneous
+benchmark. Both per-platform completion/result markers and the outer comparison completion marker are tracked;
+partial streams settle every unfinished column rather than leaving spinners. Exports retain outcomes and attempt
+metadata, with unknown legacy metadata left unknown. The comparison API accepts optional `runtimes` (a nonempty,
+unique subset of that agent's deployed runtime IDs); omitting it retains all-platform behavior. Invalid subsets
+are rejected before model/auth/runtime work.
+
 [Quick start](#run) · [Screenshots](#screenshots) · [Contributing](CONTRIBUTING.md) · [Live-data proof](docs/proof.md)
 
 ## Screenshots

@@ -5,6 +5,7 @@ import { BASIS_HELP, BASIS_LABEL, CostBadge, VerdictBadge, seconds, usdText } fr
 import type { RunMetadata } from "../../server/runMetadata";
 import { comparisonJson, comparisonMarkdown, snapshotSubmission, type ComparisonExport, type SubmissionSnapshot } from "./exports";
 import { CopyAnswer, ExportControls } from "./ExportControls";
+import { applyEvent, settleComparison, type Outcome } from "./recovery";
 
 interface Column {
   status: "waiting" | "running" | "done";
@@ -14,6 +15,10 @@ interface Column {
   verdict?: Verdict;
   error?: string;
   run?: RunMetadata;
+  outcome?: Outcome;
+  completionObserved?: boolean;
+  resultObserved?: boolean;
+  attempt?: { number: number; submittedAt: string };
 }
 
 const blank = (): Column => ({ status: "waiting", text: "", tools: [] });
@@ -40,6 +45,10 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
   const [running, setRunning] = useState(false);
   const [ranAt, setRanAt] = useState<string>("");
   const [submission, setSubmission] = useState<SubmissionSnapshot>();
+  const [retrySelection, setRetrySelection] = useState<Runtime[]>([]);
+  const [confirmRetry, setConfirmRetry] = useState(false);
+  const [streamNotice, setStreamNotice] = useState("");
+  const [completionObserved, setCompletionObserved] = useState(false);
   const abort = useRef<AbortController | null>(null);
 
   const agent = candidates.find((a) => a.id === agentId);
@@ -54,6 +63,10 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
     if (!agentId) return;
     setCols({});
     setSubmission(undefined);
+    setRetrySelection([]);
+    setConfirmRetry(false);
+    setStreamNotice("");
+    setCompletionObserved(false);
     setQuestions([]);
     const ac = new AbortController();
     fetch(`/api/compare/case?agentId=${encodeURIComponent(agentId)}`, { signal: ac.signal })
@@ -68,38 +81,58 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
     return () => ac.abort();
   }, [agentId]);
 
-  const patch = (rt: Runtime, fn: (c: Column) => Column) => setCols((prev) => ({ ...prev, [rt]: fn(prev[rt] ?? blank()) }));
-
-  const run = async (prompt: string) => {
+  const run = async (prompt: string, retryRuntimes?: Runtime[]) => {
     if (!agent || abort.current || !prompt.trim()) return;
+    const request = retryRuntimes ? submission : snapshotSubmission(agent, agent.deployments, prompt);
+    if (!request || (retryRuntimes && !retryRuntimes.length)) return;
+    const selected = retryRuntimes ?? request.deployments.map((d) => d.runtime);
+    const submittedAt = new Date().toISOString();
+    const working: Partial<Record<Runtime, Column>> = retryRuntimes ? { ...cols } : {};
+    for (const rt of selected) working[rt] = {
+      ...blank(), status: "running", outcome: "running",
+      attempt: { number: retryRuntimes ? (cols[rt]?.attempt?.number ?? 1) + 1 : 1, submittedAt },
+    };
     setRunning(true);
-    setSubmission(snapshotSubmission(agent, agent.deployments, prompt));
+    setSubmission(request);
+    setRetrySelection([]);
+    setConfirmRetry(false);
+    setStreamNotice("");
+    setCompletionObserved(false);
     setRanAt(new Date().toLocaleTimeString("en-US"));
-    setCols(Object.fromEntries(agent.deployments.map((d) => [d.runtime, { ...blank(), status: "running" as const }])));
+    setCols({ ...working });
     const ac = new AbortController();
     abort.current = ac;
+    let outerDone = false;
+    let transportError: string | undefined;
     try {
-      for await (const m of sseJson<CompareMessage>("/api/compare/run", { agentId: agent.id, prompt }, ac.signal)) {
-        if ("done" in m) break;
+      for await (const m of sseJson<CompareMessage>("/api/compare/run", {
+        agentId: request.agent.id, prompt: request.prompt, ...(retryRuntimes ? { runtimes: selected } : {}),
+      }, ac.signal)) {
+        if (abort.current !== ac || ac.signal.aborted) break;
+        if ("done" in m) { outerDone = true; continue; }
+        if (!selected.includes(m.runtime)) continue;
+        const c = working[m.runtime]!;
         if ("event" in m) {
-          const e = m.event;
-          if (e.type === "run_started") patch(m.runtime, (c) => ({ ...c, run: e.run }));
-          else if (e.type === "delta") patch(m.runtime, (c) => ({ ...c, text: c.text + e.text }));
-          else if (e.type === "tool_start") patch(m.runtime, (c) => ({ ...c, tools: [...c.tools, { id: e.id, name: e.name, args: e.args, status: "running" }] }));
-          else if (e.type === "tool_end") patch(m.runtime, (c) => ({ ...c, tools: c.tools.map((t) => (t.id === e.id ? { ...t, status: e.success ? "ok" : "error", result: e.result } : t)) }));
-          else if (e.type === "error") patch(m.runtime, (c) => ({ ...c, error: e.message }));
+          working[m.runtime] = applyEvent(c, m.event);
         } else {
-          patch(m.runtime, (c) => ({ ...c, status: "done", run: m.result.stats.run ?? c.run, stats: m.result.stats, verdict: m.result.verdict, text: m.result.answer || c.text, error: m.result.error ?? c.error }));
+          working[m.runtime] = {
+            ...c, resultObserved: true, run: m.result.stats.run ?? c.run, stats: m.result.stats,
+            verdict: m.result.verdict, text: m.result.answer || c.text, error: c.error ?? m.result.error,
+          };
         }
+        setCols({ ...working });
       }
     } catch (e) {
-      if (!ac.signal.aborted) {
-        const error = e instanceof Error ? e.message : String(e);
-        setCols((prev) => Object.fromEntries(Object.entries(prev).map(([rt, c]) => [rt, c.status === "done" ? c : { ...c, error }])));
-      }
+      if (!ac.signal.aborted) transportError = e instanceof Error ? e.message : String(e);
     } finally {
-      abort.current = null;
-      setRunning(false);
+      if (abort.current === ac) {
+        for (const rt of selected) working[rt] = { ...settleComparison(working[rt]!, ac.signal.aborted, transportError), status: "done" };
+        setCols({ ...working });
+        setCompletionObserved(outerDone);
+        if (!outerDone) setStreamNotice("Comparison stream did not finish. Only platforms with both completion and result markers are complete; other remote outcomes are unknown.");
+        abort.current = null;
+        setRunning(false);
+      }
     }
   };
 
@@ -107,8 +140,8 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
   const priced = done.map((d) => cols[d.runtime]!.stats!.cost);
   const known = priced.map((c) => c.usd).filter((n): n is number => n !== null);
   const exportInput: ComparisonExport | undefined = submission ? {
-    submission, running,
-    columns: Object.fromEntries(Object.entries(cols).map(([rt, c]) => [rt, { ...c, completed: c.status === "done" }])),
+    submission, running, completionObserved,
+    columns: Object.fromEntries(Object.entries(cols).map(([rt, c]) => [rt, { ...c, completed: c.outcome === "completed" }])),
   } : undefined;
 
   return (
@@ -144,6 +177,23 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
       </div>
 
       <ExportControls kind="comparison" disabled={!exportInput} markdown={() => comparisonMarkdown(exportInput!)} json={() => comparisonJson(exportInput!)} />
+      {streamNotice && <p role="status" className="notice">{streamNotice}</p>}
+      <p className="muted small">Stop ends local waiting, not necessarily remote work or billing. No automatic retries. Retried platforms are separate attempts at different times, not one simultaneous benchmark.</p>
+      {submission && !running && Object.values(cols).some((c) => c.outcome !== "completed") && <div className="notice">
+        {submission.deployments.filter((d) => cols[d.runtime]?.outcome !== "completed").map((d) => <label key={d.runtime}>
+          <input type="checkbox" checked={retrySelection.includes(d.runtime)} onChange={(e) => {
+            setConfirmRetry(false);
+            setRetrySelection((prev) => e.target.checked ? [...prev, d.runtime] : prev.filter((rt) => rt !== d.runtime));
+          }} />Retry {RUNTIME_LABEL[d.runtime]}
+        </label>)}
+        <button type="button" disabled={!retrySelection.length} onClick={() => setConfirmRetry(true)}>Retry selected platforms</button>
+        {confirmRetry && <div role="dialog" aria-label="Confirm comparison retry">
+          This sends the exact original prompt and agent to selected platforms in fresh contexts as new paid attempts. Remote work may still be running; duplicate work and billing are possible. Successful columns are kept with their original timestamps. New attempts use current model configuration.
+          <pre>{submission.prompt}</pre>
+          <button type="button" onClick={() => void run(submission.prompt, retrySelection)}>Confirm paid retry</button>
+          <button type="button" onClick={() => setConfirmRetry(false)}>Cancel retry</button>
+        </div>}
+      </div>}
 
       {agent && Object.keys(cols).length > 0 && (
         <>
@@ -158,6 +208,7 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
                   </header>
                   <div className="muted small">{d.ref ?? "in-process session"}</div>
                   <RunModel run={c.run} />
+                  <p className="small">Outcome: {c.outcome ?? "unknown"}{c.attempt && <> · Attempt {c.attempt.number} · {c.attempt.submittedAt}</>}</p>
                   {c.stats?.model && <div className="muted small" title="Reported by the service in its response, so this is the model that actually answered.">Served by {c.stats.model}</div>}
                   {c.status === "running" && <div className="thinking">working…</div>}
                   {c.error && <div className="error">⚠ {c.error}</div>}
@@ -166,14 +217,14 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
                       <summary>{c.tools.length} tool {c.tools.length === 1 ? "call" : "calls"}</summary>
                       {c.tools.map((t) => (
                         <details key={t.id} className={t.status}>
-                          <summary>{t.status === "ok" ? "✅" : t.status === "error" ? "❌" : "⏳"} <code>{t.name}</code></summary>
+                          <summary>{t.status === "ok" ? "✅" : t.status === "error" ? "❌" : t.status === "interrupted" ? "Interrupted / remote outcome unknown" : "⏳"} <code>{t.name}</code></summary>
                           <pre>{JSON.stringify(t.args, null, 2).slice(0, 1200)}</pre>
                         </details>
                       ))}
                     </details>
                   )}
                   {c.text && <div className="answer"><Markdown text={c.text} /></div>}
-                  <CopyAnswer text={c.text} partial={c.status !== "done" || !!c.error} />
+                  <CopyAnswer text={c.text} partial={c.outcome !== "completed"} />
                   {c.verdict && <p className="small verdict-note"><strong>{c.verdict.note}</strong>{c.verdict.truth && <><br />Source: {c.verdict.truth}</>}</p>}
                 </section>
               );
@@ -182,7 +233,7 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
 
           {done.length > 0 && (
             <section className="panel">
-              <h3>Scorecard <span className="muted">(asked at {ranAt})</span></h3>
+              <h3>Scorecard <span className="muted">(latest attempt at {ranAt}; see each column's attempt and timestamp)</span></h3>
               <table>
                 <thead><tr><th>Platform</th><th>Model</th><th>Answer</th><th>Total time</th><th>Steps</th><th>Cost per turn</th><th>Per 1,000 turns</th><th>What was counted</th></tr></thead>
                 <tbody>
