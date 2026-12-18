@@ -30,7 +30,27 @@ implying success, measured billing, or model confirmation. Legacy messages may l
 Downloads are local files, not public links or server storage, and include prompts, answers, errors, and available tool
 arguments/results that may contain sensitive data. Review before sharing. Copy uses the current answer text, including
 partial text. Clipboard/download initiation failures appear beside the controls; check browser downloads to confirm
-saving. This does not add persistent history: reload or New chat still clears the in-memory conversation.
+saving.
+
+**Multiple chats and opt-in history:** **New chat** starts fresh without deleting older chats or stopping background
+replies. The **Conversation** selector keeps each live chat's distinct session context, fixed model, and draft.
+**Browser history** is off by default. Enabling it stores prompts, answers, drafts, tool arguments/results, and
+allowlisted visible metadata in THIS browser profile; no cloud/server history or public sharing is created.
+This content may be sensitive and readable by anyone with access to the profile. Storage is bounded to 50 chats / a
+5 MB UTF-16 storage budget (browser quotas may be lower),
+with no silent eviction. Writes are debounced with submission, final-output, and lifecycle flushes where feasible;
+a crash can still lose recent work. Storage denial, quota, corruption, and unsupported versions are reported explicitly;
+failed persistence retains live work without claiming it was saved. No auth, environment/configuration objects, or live
+conversation handles are stored.
+
+Reload restores **read-only transcripts**, never remote context or automatic prompt replay. In-flight snapshots are
+labeled interrupted. **Start new chat from transcript** starts fresh; **Reuse last prompt in new chat** only fills an
+editable draft without sending. Rename/delete controls apply to the selected chat. **Clear saved history** deletes
+saved records while retaining live memory, and excludes existing chats from future saves so stale streams cannot
+resurrect cleared records. New chats remain eligible when saving is enabled. Disable controls explicitly offer
+deletion or keeping existing readable transcripts; no more chat content is saved while disabled. Failed deletion
+requires retry before assuming browser data is gone. Deleting an active chat stops it locally, not guaranteed remote
+work or billing cancellation.
 
 [Quick start](#run) · [Screenshots](#screenshots) · [Contributing](CONTRIBUTING.md) · [Live-data proof](docs/proof.md)
 
@@ -129,7 +149,7 @@ a separate agent on that platform, not one agent with several harnesses:
 | **Microsoft Copilot Harness Agent** | Copilot Studio agent on the GitHub Copilot harness (`CliCopilot`) | 6 | [docs/studio-harness.md](docs/studio-harness.md) |
 | **Microsoft Foundry Agent** | Foundry Prompt agent on the managed Copilot harness, reached through its Responses endpoint | 6 | [docs/harness.md](docs/harness.md) |
 
-Selecting a card chats with that exact agent. Each agent keeps its own conversation while you browse other cards (a reply keeps streaming in the background); use **New chat** to clear it, and note the model is fixed per chat. Tags come from `server/deployments.ts`, which reads the same tables the deploy
+Selecting a card chats with that exact agent. Each agent/runtime keeps multiple conversations while you browse other cards (replies keep streaming in the background); use **New chat** to start another without deleting older chats, and note the model is fixed per live chat. Tags come from `server/deployments.ts`, which reads the same tables the deploy
 scripts use; these are static definitions, not live deployment discovery. Foundry chat calls the agent's Responses endpoint with your Azure CLI sign-in (project endpoint from the azd environment in `foundry-harness/`, or `FOUNDRY_PROJECT_ENDPOINT`); replies arrive whole and include the tool steps and token usage.
 
 **Compare tab and cost.** Every reply in the chat shows its time, tool steps and cost, and each cost carries a label: **Measured** (service-reported), **Calculated** (reported tokens x a published price), **Estimated** (rate card; not a bill) or **Unknown**. The **Compare** tab can ask an original question, either of two agent-specific questions, or all three across an agent's platforms. Only the unchanged original source-check question (USGS count, CISA CVE IDs or NWS alert names) is scored; the added questions are not independently validated. Prompts remain editable; edited prompts are not accuracy-checked. A scorecard and capability matrix accompany the answers. Results of a 3-run benchmark, the cost basis per platform and the cautions are in [docs/platform-comparison.md](docs/platform-comparison.md); rerun with `npm run compare`.
