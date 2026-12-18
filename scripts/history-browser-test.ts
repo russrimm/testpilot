@@ -136,11 +136,7 @@ try {
   assert.ok(laterWrites - writes < 5, "stream tokens must not cause one storage write per token");
   await page.getByRole("button", { name: "Delete chat", exact: true }).click();
   await page.getByRole("button", { name: "Confirm delete chat", exact: true }).click();
-  await page.evaluate(`(() => {
-    const c = window.slowStreams["Slow first"];
-    c.enqueue(new TextEncoder().encode('data: '+JSON.stringify({type:"delta",text:" late deleted output"})+'\\n\\n'));
-    c.close();
-  })()`);
+  assert.equal(await page.evaluate(`window.slowStreams["Slow first"].desiredSize`), 0, "deleting closes local reading, including fetch doubles that ignore abort");
   assert.equal(await page.getByText(/late deleted output/).count(), 0);
   await page.getByText("Partial Slow second", { exact: true }).waitFor();
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
@@ -152,7 +148,7 @@ try {
   await page.getByText(/This chat was in flight when saved/).waitFor();
   const partialDownload = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export conversation Markdown", exact: true }).click();
-  assert.match(await readFile((await (await partialDownload).path())!, "utf8"), /Status: incomplete/);
+  assert.match(await readFile((await (await partialDownload).path())!, "utf8"), /Status: interrupted/);
   await page.locator(".cards > button").nth(1).click();
   await page.getByText("Saved draft: Other agent draft", { exact: true }).waitFor();
   assert.equal(requests.length, 3, "neither reload nor restoring a draft sends requests");

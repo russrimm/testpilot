@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ChatMessage, Runtime } from "./api";
+import { restoreMessage, settleTurn } from "./recovery";
 
 export const HISTORY_KEY = "testpilot.history.v1";
 export const CONSENT_KEY = "testpilot.history.consent";
@@ -18,7 +19,9 @@ const stats = z.object({
 });
 const message = z.object({
   role: z.enum(["user", "assistant"]), text, error: text.optional(), completionObserved: z.boolean().optional(),
-  tools: z.array(z.object({ id: text, name: text, args: z.json(), status: z.enum(["running", "ok", "error"]), result: text.optional() })).max(1000),
+  outcome: z.enum(["running", "completed", "stopped", "interrupted", "failed"]).optional(),
+  attempt: z.object({ number: z.number().int().positive(), submittedAt: text, retryOf: text.optional() }).optional(),
+  tools: z.array(z.object({ id: text, name: text, args: z.json(), status: z.enum(["running", "ok", "error", "interrupted"]), result: text.optional() })).max(1000),
   stats: stats.optional(), run: run.optional(),
   submission: z.object({
     prompt: text, submittedAt: text, agent: z.object({ id: text, name: text }),
@@ -59,7 +62,11 @@ export class ChatHistory {
       const raw = storage().getItem(HISTORY_KEY);
       if (raw !== null) {
         const parsed = readCollection(raw);
-        for (const c of parsed.chats) this.chats.set(c.id, { ...c, busy: false, interrupted: c.interrupted || c.busy, readOnly: true });
+        for (const c of parsed.chats) this.chats.set(c.id, {
+          ...c, busy: false, interrupted: c.interrupted || c.busy, readOnly: true,
+          messages: c.messages.map((m, i) => c.busy && i === c.messages.length - 1 && m.role === "assistant"
+            ? settleTurn({ ...m, completionObserved: false }, false) : restoreMessage(m)),
+        });
       }
       this.enabled = consent;
       this.saved = consent;

@@ -39,6 +39,7 @@ try {
           configuredModel: { id: runtime === "sdk" ? "saved-sdk" : "cloud-model", name: runtime === "sdk" ? savedModel : "Cloud configured model", basis: "configured" },
         } } },
         { runtime, event: { type: "delta", text: `Answer from ${runtime}` } },
+        { runtime, event: { type: "done" } },
         { runtime, result: {
           answer: `Answer from ${runtime}`,
           stats: { totalMs: 100, steps: 0, toolNames: [], cost: { usd: null, basis: "unknown", units: "fixture", detail: "fixture" } },
