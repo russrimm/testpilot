@@ -7,8 +7,10 @@ import { MISSION_CONTROL_ID, setConsultRunner, type ConsultResult } from "./orch
 import type { TurnStats } from "./cost.js";
 import type { Telemetry, TurnRecorder } from "./telemetry.js";
 import { readConfig } from "./models.js";
+import type { RunMetadata } from "./runMetadata.js";
 
 export type StreamEvent =
+  | { type: "run_started"; run: RunMetadata }
   | { type: "delta"; text: string }
   | { type: "tool_start"; id: string; name: string; args: unknown }
   | { type: "tool_end"; id: string; success: boolean; result: string }
