@@ -3,6 +3,8 @@ import { RUNTIME_LABEL, sseJson, type AgentInfo, type CompareMessage, type Runti
 import { Markdown } from "./Markdown";
 import { BASIS_HELP, BASIS_LABEL, CostBadge, VerdictBadge, seconds, usdText } from "./Stats";
 import type { RunMetadata } from "../../server/runMetadata";
+import { comparisonJson, comparisonMarkdown, snapshotSubmission, type ComparisonExport, type SubmissionSnapshot } from "./exports";
+import { CopyAnswer, ExportControls } from "./ExportControls";
 
 interface Column {
   status: "waiting" | "running" | "done";
@@ -37,6 +39,7 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
   const [cols, setCols] = useState<Partial<Record<Runtime, Column>>>({});
   const [running, setRunning] = useState(false);
   const [ranAt, setRanAt] = useState<string>("");
+  const [submission, setSubmission] = useState<SubmissionSnapshot>();
   const abort = useRef<AbortController | null>(null);
 
   const agent = candidates.find((a) => a.id === agentId);
@@ -50,6 +53,7 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
   useEffect(() => {
     if (!agentId) return;
     setCols({});
+    setSubmission(undefined);
     setQuestions([]);
     const ac = new AbortController();
     fetch(`/api/compare/case?agentId=${encodeURIComponent(agentId)}`, { signal: ac.signal })
@@ -69,6 +73,7 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
   const run = async (prompt: string) => {
     if (!agent || abort.current || !prompt.trim()) return;
     setRunning(true);
+    setSubmission(snapshotSubmission(agent, agent.deployments, prompt));
     setRanAt(new Date().toLocaleTimeString("en-US"));
     setCols(Object.fromEntries(agent.deployments.map((d) => [d.runtime, { ...blank(), status: "running" as const }])));
     const ac = new AbortController();
@@ -88,7 +93,10 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
         }
       }
     } catch (e) {
-      if (!ac.signal.aborted) console.error(e);
+      if (!ac.signal.aborted) {
+        const error = e instanceof Error ? e.message : String(e);
+        setCols((prev) => Object.fromEntries(Object.entries(prev).map(([rt, c]) => [rt, c.status === "done" ? c : { ...c, error }])));
+      }
     } finally {
       abort.current = null;
       setRunning(false);
@@ -98,6 +106,10 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
   const done = agent ? agent.deployments.filter((d) => cols[d.runtime]?.stats) : [];
   const priced = done.map((d) => cols[d.runtime]!.stats!.cost);
   const known = priced.map((c) => c.usd).filter((n): n is number => n !== null);
+  const exportInput: ComparisonExport | undefined = submission ? {
+    submission, running,
+    columns: Object.fromEntries(Object.entries(cols).map(([rt, c]) => [rt, { ...c, completed: c.status === "done" }])),
+  } : undefined;
 
   return (
     <div className="compare" hidden={hidden}>
@@ -131,6 +143,8 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
         )}
       </div>
 
+      <ExportControls kind="comparison" disabled={!exportInput} markdown={() => comparisonMarkdown(exportInput!)} json={() => comparisonJson(exportInput!)} />
+
       {agent && Object.keys(cols).length > 0 && (
         <>
           <div className="columns" style={{ gridTemplateColumns: `repeat(${agent.deployments.length}, minmax(0, 1fr))` }}>
@@ -159,6 +173,7 @@ export function Compare({ agents, studioReady, hidden = false }: { agents: Agent
                     </details>
                   )}
                   {c.text && <div className="answer"><Markdown text={c.text} /></div>}
+                  <CopyAnswer text={c.text} partial={c.status !== "done" || !!c.error} />
                   {c.verdict && <p className="small verdict-note"><strong>{c.verdict.note}</strong>{c.verdict.truth && <><br />Source: {c.verdict.truth}</>}</p>}
                 </section>
               );
